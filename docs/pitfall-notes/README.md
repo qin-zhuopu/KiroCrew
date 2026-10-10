@@ -787,3 +787,23 @@
   **记录数**，同一文件里开标签出现 **37 次**，记录级计数天生少算；我把别人条目里的
   **行内反引号**当成 Markdown 死链要去「修」，正是 `220849` 记过的「抄工具没抄语料
   预处理」——`_iter_links` 找链接前先把行内代码抹成空格
+- [20261010-225457-git-dir-without-work-tree-measured-the-wrong-tree.md](20261010-225457-git-dir-without-work-tree-measured-the-wrong-tree.md) —
+  同伴落地脚本第 7 步报「脏文件数应恰好少 1：11750 → 11751」，而这棵树全仓 status 只有
+  **15 行**。根因：`git --git-dir=<主仓 .git>` 只指定对象库**不指定工作树**，工作树默认取
+  **进程当前目录**——脚本在 scratch 里跑，量的就是 scratch。实测同一棵树四种定位：
+  `-C` 正确 **15** / `--git-dir` + `-C` **6529**（拿错 index）/ `--git-dir` 在 scratch
+  **14081** / 在 main 工作树 **6529**。他真正想断言的事**成立**（22:38 实测 16 →
+  落地后 15，恰好少 1，别人那 3 个 ` M` 没动），是探针问错了对象。另两坑：
+  **被拒的运行会留残留**（第 6 步开头就 `checkout`，自己 REFUSED 后共享树留 `AM`+`M `，
+  下一次运行把残留读成「别人往里写」）；**数字 needle 打错一位**——我 grep
+  `20261010-221908` 得 0 差点报缺索引，真名是 `211908`，我打成 22。
+  对策：git 一律 `git -C <工作树>`，脚本开头 `rev-parse --show-toplevel` 自证对象，
+  全局计数断言要 `-- <我的路径>` 限定作用域
+- [20261010-225945-i-moved-the-branch-onto-my-own-placeholder-message.md](20261010-225945-i-moved-the-branch-onto-my-own-placeholder-message.md) —
+  共享分支 tip 上挂着我自己写的 **`tmp: candidate (ref NOT moved)`**。根因：我把
+  「建候选验证」和「移动 ref」分成两个脚本，**验证脚本只看 tree 不看提交信息**，
+  于是占位信息顺着 `update-ref` 进了历史；本地没有任何门禁会红（标题格式门在 CI 侧）。
+  修法不用 `--amend`（共享树上会把上一笔抽掉，见 `191807`），用**同一 tree 换信息 + CAS**：
+  `commit-tree <坏提交>^{tree} -p <坏提交>^ -F <信息文件>` → 断言 tree 逐字节相同 →
+  `update-ref <分支> <新> <旧>`。教训：**门禁不查的东西就是我护栏必须查的东西**，
+  移动 ref 前要断言 subject 匹配类型前缀且 ≤72 字符
