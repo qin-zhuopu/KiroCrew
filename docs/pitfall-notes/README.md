@@ -623,3 +623,19 @@
   对真实信道整段失明：三次换关键词搜出 0，我当成三次交叉验证。修好量具重扫更狠——
   transcript 在实时写（assistant 记录到 12:25:14 与墙上钟一致），
   而压缩后三个多小时里 **user 文本块 0 条**，我「执行」的派工首现于我自己发出去的 SendMessage 正文
+- [20261010-205816-cacheinfo-without-add-left-a-shared-index-half-synced.md](20261010-205816-cacheinfo-without-add-left-a-shared-index-half-synced.md) —
+  提交成功后收尾那句 `update-index --cacheinfo`（三参数式）**只能改索引里已有的路径**，
+  给我的新文件建条目要 `--add`。循环第一条（README）写进去、第二条炸，
+  共享索引就此**半同步**：我那三篇显示成「已删除」，索引里的 README 还少了同伴未提交的索引行。
+  此时任何人 `git commit` 一次就静默提交「删掉我的文件 + 抹掉同伴的行」，工作树不动、零报错。
+  修法：`--add --cacheinfo` 幂等重跑，逐路径同步；**收尾绝不用全局 `git reset`**
+  （会把别人刚暂存的一起退回去）；验收必须看全树 `status --porcelain` 里有没有 `D `
+- [20261010-205949-i-went-to-correct-a-message-i-never-sent.md](20261010-205949-i-went-to-correct-a-message-i-never-sent.md) —
+  我为「更正一句我给负责人报过的 Jira 结论」写了脚本，而**那句话在我整个 transcript 里不存在**：
+  按子串命中的三条全是我为验证它而写的脚本与查询（自我引用当证据），
+  逐条过滤 `SendMessage.input.message` 则 0 命中，`jc jira issue by-sid` 也返回 **0 条**。
+  根因是先读了**主会话**的 jsonl 把负责人的消息当成我发的（本会话是 `subagents/agent-*.jsonl`，
+  两边 SendMessage 形状完全一样），「5 笔 / 2 笔 CANCELLED」这些精确数字一次都没查过。
+  修法：**先定位我是谁，再引用我说过什么**；只扫 `SendMessage` 的 input 不整行 grep；
+  引用前回答「这句话第一次出现在哪个 role」；查「我说过 X」必须带**对照组**
+  （一句我确定发过的话，不命中就说明脚本在看别人的文件）
