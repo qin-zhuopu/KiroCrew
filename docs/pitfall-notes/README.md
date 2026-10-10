@@ -586,3 +586,12 @@
   （共写索引文件），靠 `find $(git rev-parse --git-common-dir)/objects -newermt` 找到
   临时索引写过的大对象才逐行还原。正路是：共写文件只追加，要「只含我的」提交就用
   一次性索引 + `update-ref <分支> <新> <旧>` 乐观锁，别用任何会动工作树的回滚
+- [20261010-203610-measuring-tool-parsed-the-neighbour-ratchet.md](20261010-203610-measuring-tool-parsed-the-neighbour-ratchet.md) —
+  别人量具报的 `limit: 30` 是假的：`hiStyle.test.ts` 里 `toBeLessThanOrEqual(` 有**两处**
+  （aiStudio 新增预算 30 / 全目录敬语棘轮 118），它的规则解析是「锚点行之后 8 行内第一个」，
+  主检出把谓词提成 helper 后锚点移位，就在**上一条规则**那口井里打了水，
+  于是印出 `count: 118 -> RED (over by 88)`。**门其实绿**（我 `vitest run` 该文件 2 passed）。
+  根因形：**一个文件里同名模式可能出现多次**，用「锚点后最近一个」解析规则的工具，
+  在被重构后会静默读到隔壁规则——不报错，只是数字变了。修法：把全部上限连同**行号**列出来再按语义选。
+  顺带把「上限被下调」和「门会红」分开：118→117 确凿存在，但用同一份暂存目录量到 113 < 117，
+  所以那句「别人看到红是因为下调」我不能转述成结论
