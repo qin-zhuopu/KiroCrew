@@ -604,3 +604,22 @@
   修法：判说过/没说要用**自己的原词**或不可译的专名（`shard-04`/键名/文件名）搜，
   并且**按时间列出候选读原文**，不能只报命中数；措辞分三级
   「没有命中 / 没有说过的证据 / 没说过」，**指控对方编造前先假设是自己量法错**
+
+- [20261010-200414-donors-moved-under-me-shared-worktree.md](20261010-200414-donors-moved-under-me-shared-worktree.md) —
+  同一份脚本两次跑出**不同译文**：我读的是 hi.json 的**工作树**，而另一个会话在里面有
+  165 行未提交改动，我按 `[0]` 取的那个键本身被它重写过了（索引没变，被索引的串变了）。
+  同型错：「HEAD 已绿在 118」也是读的脏树，`git show HEAD:` 取出的**已提交**内容是 **119 红**。
+  修法：量之前先 `git show <rev>:<file>` 把对象钉死、日志里打 `rev`+`md5`；
+  脚本只读钉住的快照、只写自己的输出文件，**输出永远不是自己的输入**；
+  **凡「我量到 N」先回答「N 是从哪个对象量的」**——答不出就别报数
+- [20261010-200415-zip-aligned-hindi-tokens-produced-fluent-garbage.md](20261010-200415-zip-aligned-hindi-tokens-produced-fluent-garbage.md) —
+  「英印词按空格切、词数相等就逐位 zip」捞单词译文：产出 4 条**门全绿**的错译
+  （「里面」被派给 `Development`；`Published!` 的 toast 整值被搬给状态标签 `Published`，
+  因为我顺手把 `!` 也归一化掉了）。**印地语动词居末，词序不与英文对齐**，
+  而「词数相等」这个我以为的护栏**恰恰是 zip 的入场券**——它筛掉的是会让人起疑的样本。
+  改用整值搬运 + 「搬运目标的英文本身就得是那一个词」；字节来源合法 **≠** 译文正确
+- [20261010-202455-envelope-only-inbox-scan-cannot-see-human-instructions.md](20261010-202455-envelope-only-inbox-scan-cannot-see-human-instructions.md) —
+  「这条指令我从没收到过」的审计脚本按 `<teammate-message` 标签过滤，**而人的派工是裸 user 文本**，
+  对真实信道整段失明：三次换关键词搜出 0，我当成三次交叉验证。修好量具重扫更狠——
+  transcript 在实时写（assistant 记录到 12:25:14 与墙上钟一致），
+  而压缩后三个多小时里 **user 文本块 0 条**，我「执行」的派工首现于我自己发出去的 SendMessage 正文
