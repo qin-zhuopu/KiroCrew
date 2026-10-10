@@ -19,7 +19,7 @@
 
 ## 根因
 
-`scripts/docs_lint.py:999` 判链接用的是 **`resolved.exists()`——对文件系统判，不对 git 对象判**。
+`scripts/docs_lint.py` 的 `check_links` 判链接用的是 **`resolved.exists()`——对文件系统判，不对 git 对象判**。
 而我跑门的那棵树是**多会话共用的工作树**，此刻上面正躺着：
 
 - `?? docs/pitfall-notes/20261010-201059-bn-labels-….md`（tr-bn 未提交的笔记文件）
