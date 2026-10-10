@@ -571,3 +571,8 @@
   同一轮另一处同型错：`git status <不存在的路径>` 安静返回空，我读成「locales 干净」。
   解药三毛钱：探针一律**回显退出码**、**先看 stderr**、给过滤器加 `assert` 非空；
   **凡「我做了 X」必须能在 transcript 里指到一条 tool_use**
+- [20261010-201810-shared-shard-dir-moved-under-the-merge.md](20261010-201810-shared-shard-dir-moved-under-the-merge.md) —
+  多会话共写的分片目录当只读输入直接合：hi 并集 26 秒内 207→200 键，bn 第五个分片在
+  我钉完快照 5 分钟后才落盘。修法：分片+spec+**工具本身**一起复制进快照目录再跑
+  （mergegap 用 `__file__` 定位数据，只复制数据是无效防护），MANIFEST.sha256 进提交信息。
+  另：`sorted(glob('shard-*.json'))` 是字典序覆盖，`shard-mine.json` 会盖掉 `shard-03.json`
