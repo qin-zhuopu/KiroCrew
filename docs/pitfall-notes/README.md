@@ -671,7 +671,7 @@
   同伴带命令和输出、我带散文时，**散文输**，直接说「我没证据，我说错了」
 - [20261010-211626-docs-lint-resolves-links-against-the-worktree-not-the-commit.md](20261010-211626-docs-lint-resolves-links-against-the-worktree-not-the-commit.md) —
   我汇报「文档门与干净 tip 逐条相同、我那 5 篇 0 新增」，**基线对照做了，但对照组没有鉴别力**：
-  `docs_lint.py:999` 用 `resolved.exists()` **对文件系统**判链接，而我跑门的树是多会话共用树，
+  `docs_lint.py` 的 `check_links` 用 `resolved.exists()` **对文件系统**判链接，而我跑门的树是多会话共用树，
   盘上正躺着同伴未提交的 `.md` 与指向它的 14 行索引 —— 于是「索引行已提交、目标文件没提交」
   这类缺陷在这棵树里**必然是绿的**，我的基线也从同一语义的树派生，两边一起绿。
   两臂对照实测（干净 detached worktree）：A 臂不报；B 臂只注入那 14 行、不放 `.md`
