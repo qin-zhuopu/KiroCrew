@@ -874,13 +874,3 @@
   **上报 hash 前做铸造源检验带正对照；每个数字写尺子；「我说过 X」也要查形状；新建笔记前先 `ls --time-style` 看 birth**
 - [20261010-235416-mechanism-plausibility-is-not-evidence.md](20261010-235416-mechanism-plausibility-is-not-evidence.md)
   我给同一个错误连编了两个「根因」（拿错信 / 差一位），都是先想好解释再找证据，第三次才跑测量，两个解释全被否掉；`1369` 发表前我的记录里 0 条工具输出打印过它。同一条流水线上我还拿 11 个 hash 准备指控同伴，只有 2 个真在信封里，其中 1 个是我自己给同伴笔记算的 blob 号。最重的一条：我叙述「探针已确认」时一条命令都没跑，跑完全是反的——三个当场可核的假 commit 号。
-- [20261011-001030-my-test-harness-failed-itself-twice-before-the-script-did.md](20261011-001030-my-test-harness-failed-itself-twice-before-the-script-did.md)
-  同伴报我「`git add` 落了但 CAS 失败」，`grep -c '"add"'` → **0**，我根本没这个调用；但他描述的
-  **状态**是真的：HEAD 有该路径、共享索引没有时 porcelain 同时给 `D <p>` 和 `?? <p>`，而提交之间的
-  `diff-tree` **与造半态前逐字节相同**——**这种半态只在索引层，`diff-tree` 类门禁看不见**
-  （我脱口说过「与 `38d1732028` 同一形状」，实测两者不同层：那笔是内容层的 `M` + 1 行删除，`diff-tree` 抓得到）。
-  照它写自测，**16/16 全绿里两条是假的**：
-  断言 needle `"D "` 命中的是 `REFUSED ->` 里那个 D+空格（`.find('D ')` == 6，porcelain 按列编码要
-  `line[:2]`）；`run()` 首参是消息**文件路径**我却传了正文，脚本 `open()` 失败退出，
-  而断言只查 `returncode != 0`，于是「测试通过」。**红会骗我，绿也会**——全绿之后把一条断言
-  改成必假再跑一遍，绿的用例应当变红
