@@ -695,3 +695,23 @@
   **要数指定那一条 check 的 finding 数**。
   修法：判**提交**就用 git 对象算（README 链接集 − `git ls-tree -r <rev>`，
   与盘无关：坏提交 1 条 / 我的两笔各 0 条）；引用门的结果必须说得出它检的是**哪个对象**
+
+- [20261010-213343-one-line-fix-three-failures-and-an-invented-root-cause.md](20261010-213343-one-line-fix-three-failures-and-an-invented-root-cause.md) —
+  改**一行**（把我笔记里带行号的引用换成符号名）连踩四坑，三个是静默的。
+  **(1)** 封装 git 的函数忘了 `.strip()`，blob 带尾随换行 → `update-index` 报参数错 →
+  `write-tree` 照样把父提交的原树吐一遍 → `commit-tree` 造出**空提交** → `update-ref`
+  的乐观锁只看旧值，**照样报成功**。移动 ref 前必须自己看
+  `git diff --stat <父> <新>`：回执不是证据。
+  **(2)** 两个辅助函数只有一个把 env 传下去（`GIT_INDEX_FILE` 是**调用时**才生效的），
+  于是那几条 plumbing 打到了**真实的 .git/index**：我的新 blob 进了共享索引，
+  而 HEAD 与工作树里还是旧文本，我自己那篇笔记变成 `MM`。这正是我 20 分钟前那篇
+  205816 记的坑的第二面。修法升级：收尾用**一条** `git checkout <我的提交> -- <路径>`
+  （索引+工作树一次写完、只碰这一条路径），别再分四条 `--cacheinfo` 去「同步共享索引」
+  ——多步就是在制造「第三条失败」的世界线。
+  **(3)** `splitlines(keepends=True)` 把换行留在**名字字段**上，
+  `name == 目标` 对每行都是 False → `0 matched`。我当场给这个失败写进代码注释的根因
+  （「ls-tree 文本模式吐 NUL」）**是编的**：实测 `contains NUL: False`，
+  分隔符就是普通制表符。**给失败写解释之前先跑一遍**，没跑就写「原因未知」——
+  写在注释里的假根因会被下一个人在上面盖楼
+  **(4)** 重建树要走满**三级**（根 → docs → pitfall-notes → 文件），只走两级会把
+  整个 docs/ 换成一张笔记清单。每换一级都 `diff-tree -r --name-only` 断言只有我那条
