@@ -680,3 +680,18 @@
   `not b.startswith("- [" + "")` 恒 False），并且给一个**从没跑过**的脚本安了同一个根因。
   修法：**判一个提交就在按那个提交建的树里跑门**；共享树上的绿只能写成「在这棵脏树上没新增」；
   做基线前先问「对照组会不会和被测对象一起变绿」；说「根因是 X」前先回答「我跑过它没有」
+- [20261010-211908-docs-gate-read-the-disk-and-passed-a-dead-link.md](20261010-211908-docs-gate-read-the-disk-and-passed-a-dead-link.md) —
+  我**明知**某个提交有死链，还拿 `scripts/docs-lint.sh` 去验它，门说没问题。五臂对照下来：
+  **A/C 绿（正常）**、B/D 各报 1 条（正常），而 **E 臂假绿**——把坏提交
+  `git worktree add --detach cab20f014e` 检出到干净树、再把那个缺失的 `.md` 以
+  **untracked** 身份放回盘上，门就闭嘴了；同一时刻 `git ls-tree` 说该文件不在提交里。
+  根因在 `scripts/docs_lint.py:999`：`if resolved is None or resolved.exists()` ——
+  **门读的是文件系统，不是提交**，CLI 只有 `--root`（换目录）没有 `--rev`，
+  「这个提交自洽吗」这个问题它根本没法回答。CI 安全是因为
+  `.github/workflows/fast-gate.yml:447` 在全新 checkout 里跑（没有 untracked 文件），
+  而共享工作树里「同伴的 untracked 文件就在旁边」是常态不是边角。
+  第二层坑：**五臂退出码全是 1**（仓里原有 3 条 line-citation 失败压着），
+  所以「exit != 0 = 门对我的改动不满意」在这个仓今天两个方向都错 ——
+  **要数指定那一条 check 的 finding 数**。
+  修法：判**提交**就用 git 对象算（README 链接集 − `git ls-tree -r <rev>`，
+  与盘无关：坏提交 1 条 / 我的两笔各 0 条）；引用门的结果必须说得出它检的是**哪个对象**
