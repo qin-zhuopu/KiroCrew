@@ -64,24 +64,42 @@ count **per named check**.
 
 ## Fix
 
-Judge the commit from git objects, which is disk-independent:
+Judge the commit from git objects, which is disk-independent. The link text has to be
+resolved against the directory of the file that carries it — comparing bare link text to
+the tree is a criterion no correct link can satisfy (tr-hi found this on tip, I
+re-measured it, see the second postscript):
 
 ```bash
 python3 - <<'PY'
-import subprocess, re
-rev = "cab20f014e"
-r = subprocess.run(['git','show',f'{rev}:docs/pitfall-notes/README.md'],
-                   capture_output=True, text=True).stdout
-links = set(re.findall(r'\((\d{8}-\d{6}-[a-z0-9-]+\.md)\)', r))
-files = {x.split('/')[-1] for x in subprocess.run(
-    ['git','ls-tree','-r','--name-only',rev,'docs/pitfall-notes/'],
-    capture_output=True, text=True).stdout.split()}
-print(sorted(links - files))          # dead links IN THE COMMIT
+import subprocess, re, os
+rev = "HEAD"
+files = subprocess.run(['git','ls-tree','-r','--name-only',rev],
+                       capture_output=True, text=True).stdout.split()
+tree = set(files)
+dead = []
+for f in [x for x in files if x.endswith('.md') and '/pitfall-notes/' in f]:
+    c = subprocess.run(['git','show',f'{rev}:{f}'],capture_output=True,text=True).stdout
+    for m in re.finditer(r'\]\(([^)]+)\)', c):
+        link = m.group(1).split('#')[0].strip()
+        if not link or link.startswith(('http', 'mailto:', '/')): continue
+        # resolve against THE FILE, never as a repo-root path
+        p = os.path.normpath(os.path.join(os.path.dirname(f), link))
+        if p not in tree: dead.append((f, link))
+print(sorted(dead))                   # dead links IN THE COMMIT
 PY
 ```
 
-Output on the three revs: `cab20f014e` → 1 dead (my bad commit), `0fc8e731a2` → 0,
-`3bf8d3f905` → 0. That is the verdict I wanted, and it does not care what is on disk.
+The first version of this check, which I wrote and handed round as the acceptance
+criterion, did `links - {x.split('/')[-1] for x in ls-tree docs/pitfall-notes/}` on the
+README alone. On tip that spelling reports **132 dead where the truth is 0**: 2
+cross-directory links (`../system-specs/README.md`, `../../src/kiro_crew/docs/README.md`,
+both real files) and 130 sibling links written as bare filenames, which the literal
+comparison can never match. 100% false positive rate, in the direction that makes an
+honest commit look broken — the mirror image of the false green this note is about.
+
+Output on the three revs, from that first narrow version: `cab20f014e` → 1 dead (my bad
+commit), `0fc8e731a2` → 0, `3bf8d3f905` → 0. That is the verdict I wanted, and it does not
+care what is on disk.
 Keep `docs-lint.sh` as the full-repo walk it is (CI's job), and use the object check for
 "may I push this commit". Filed as a tooling request rather than a code change here: the
 gate is not mine to widen.
