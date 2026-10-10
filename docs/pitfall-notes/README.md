@@ -576,3 +576,13 @@
   我钉完快照 5 分钟后才落盘。修法：分片+spec+**工具本身**一起复制进快照目录再跑
   （mergegap 用 `__file__` 定位数据，只复制数据是无效防护），MANIFEST.sha256 进提交信息。
   另：`sorted(glob('shard-*.json'))` 是字典序覆盖，`shard-mine.json` 会盖掉 `shard-03.json`
+- [20261010-202911-three-silent-lies-regex-zero-swallowed-stderr-wiped-peer.md](20261010-202911-three-silent-lies-regex-zero-swallowed-stderr-wiped-peer.md) —
+  三个静默：`grep -oE '\[2026[0-9]{8}-…'` 数错了位数（字面量已吃掉 4 位又写 `{8}`，
+  共要 12 位）**返回 0 匹配**，和「数据里真没有」长得一模一样，我差点把它写成结论——
+  任何 0 都要拿一个必中的样本喂同一个模式做正对照。`subprocess.run(env=…)` 是**整体替换**
+  不是合并，只给 `GIT_INDEX_FILE` 就丢了 `HOME`→没有 committer 身份→`commit-tree` 拒写，
+  而我的 `assert stdout` 把 git 的报错一起扔了。最贵的一条：为了「只提交我那一行索引」
+  敲了 `git restore --source=HEAD --worktree README`，把 tr-hi **尚未提交**的追加行删了
+  （共写索引文件），靠 `find $(git rev-parse --git-common-dir)/objects -newermt` 找到
+  临时索引写过的大对象才逐行还原。正路是：共写文件只追加，要「只含我的」提交就用
+  一次性索引 + `update-ref <分支> <新> <旧>` 乐观锁，别用任何会动工作树的回滚
