@@ -618,6 +618,19 @@
   因为我顺手把 `!` 也归一化掉了）。**印地语动词居末，词序不与英文对齐**，
   而「词数相等」这个我以为的护栏**恰恰是 zip 的入场券**——它筛掉的是会让人起疑的样本。
   改用整值搬运 + 「搬运目标的英文本身就得是那一个词」；字节来源合法 **≠** 译文正确
+- [20261010-201059-bn-labels-passing-every-gate-and-still-ambiguous.md](20261010-201059-bn-labels-passing-every-gate-and-still-ambiguous.md) —
+  bn 51 键**四道门全绿**（bnStyle 3/3、词表逐词命中、点数/占位符/数字全对）仍交付 4 个真缺陷：
+  `fmt_h1`/`fmt_h2` 值**完全相同**（`DocEditor.tsx` 两个相邻按钮孟加拉读者分不清一级二级，
+  全仓只有 bn 把它们压成同一个词），`fmt_italic` 译成「格式样式」从没说「斜」，
+  `fmt_strikethrough` 说「删掉**格式**」（划掉的是文字），`run_version` 与同屏上一行的
+  `design_version` 对同一个意思写两种。根因：**我的门全是「逐值」判定，没有一条比较我的两个值**——
+  「两个键必须可区分」这种正确性由构造就看不见；`style/bn.md` 也只管句子怎么写。
+  次生坑：我先拿**工作树**当「已批准语料」查先例，而我的批次已被合进去，
+  那轮报「51 个里 50 个有已批准译法可抄」几乎全是我自己的文本照镜子；
+  改查 `git show HEAD:`（我落刀前的目录）同样 51 个真数是 **19 命中 / 2 分歧 / 30 全仓无先例**
+  ——「能抄邻居」这个前提本身就不成立
+  修法：`work.py audit` 加 `AMBIGUOUS-COLLAPSE`（按键组比对同组两键是否同值而英文不同），
+  并**先用未修版本做正对照**证明这检查打得响；UI 标签一律 `grep` 出调用点看两个键怎么并排渲染
 - [20261010-202455-envelope-only-inbox-scan-cannot-see-human-instructions.md](20261010-202455-envelope-only-inbox-scan-cannot-see-human-instructions.md) —
   「这条指令我从没收到过」的审计脚本按 `<teammate-message` 标签过滤，**而人的派工是裸 user 文本**，
   对真实信道整段失明：三次换关键词搜出 0，我当成三次交叉验证。修好量具重扫更狠——
