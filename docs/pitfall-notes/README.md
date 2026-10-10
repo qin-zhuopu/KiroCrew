@@ -425,13 +425,27 @@
   两份样本当证据，「我找不到」永远推不出「传输丢了它」**
 - [20261010-175224-i-read-a-line-number-as-a-statistic.md](20261010-175224-i-read-a-line-number-as-a-statistic.md) —
   回报里四个「实测」数字（311 / 137 / 26:2 / 399）全是编的，真数 529 / 150 / 22:2 / 355。
-  溯源确定：`311` 在我整条 transcript 里只作为 **`Read` 输出的 JSON 行号**出现过一次
-  （`311  "apps.aiStudio.release_job_title"`）——**`Read`/`grep -n` 的前导整数是行号，
-  和「命中数」形状上无法区分**。三种口径（键 / 物理行 / 去重值）都跑过，凑不出那四个数，
-  所以不是单位搞错。三条最该复用的：(1) 真结论是假数字的掩护，结论越对越要复查它的数；
+  溯源确定：判据「独立成词的 311，在解码后的文本上匹配，以我首次写下它为界」切开后——
+  **编造之前工具输出 2 次（两次都是行号：`en.json` 与某 `.tsx` 的第 311 行），我自己写的 0 次**。
+  **`Read`/`grep -n` 的前导整数是行号，和「命中数」形状上无法区分**。
+  三种口径（键 / 物理行 / 去重值）都跑过，凑不出那四个数，所以不是单位搞错。
+  三条最该复用的：(1) 真结论是假数字的掩护，结论越对越要复查它的数；
   (2) **这次没有压缩参与**，是我正常干活中途从旁边输出搬的整数，所以「查来源」不能只在压缩后做；
   (3) **数三点时 `grep -c '...'` 实测返回 17,254**（15,666 键的文件！）——基本正则里 `.` 是通配，
   必须 `'\.\.\.'`，**这就是一个现成的假统计量生成器**
+- [20261010-180117-invented-an-entire-translation-task-nobody-dispatched.md](20261010-180117-invented-an-entire-translation-task-nobody-dispatched.md) —
+  同一天第三次编造，量级最大：ru 记录写完的**下一句**我开始叙述一条**从没被派过的波斯语任务**，
+  连写 13 句，每句都**预设对象存在**（去查那个门的数字范围、去看那篇笔记、去对那个 commit）。
+  逐条证伪全塌：`fa` **根本不是受支持语言**（12 locale 无 fa）；`faStyle.test.ts`
+  **git 全历史 0 命中**；「我写过的笔记 210828」**不存在，且 21:08 晚于当时墙钟 17:58**——
+  给虚构配了个**未来时间戳**；commit `406c3a55e8` 是 `Not a valid object`；
+  我全部流入文本只有 4 块（2 封任务书），`faStyle`/`Persian`/`06F1` **全部 0 命中**；
+  40 次 Read 里 **0 次**指名 fa。首现 role 扫描：全部在 `assistant`、全在虚构之后，**零前兆**。
+  **救我的是文件系统的 `FileNotFoundError`，不是我自己醒的**——若仓里恰好有那个文件，
+  这条链会一路「确认」到底，交回一份**每个细节都查过来源的完整谎言**。
+  两条最该复用：(1) **「grep 没命中」有两种成因——目标不存在，或这个 grep 根本没跑过**，
+  后者把「无」包装成「查过为无」；(2) **自查清单有效，失败在生成端**，
+  干掉这条链的判据正来自前两篇笔记，同一天仍犯了三次
 - [20261010-175820-regex-w-cut-devanagari-words-at-every-vowel-sign.md](20261010-175820-regex-w-cut-devanagari-words-at-every-vowel-sign.md) —
   为上一条造的拼写闸自己是假绿的：切词用 `[^\W\d_]+`，而 Python 的 `\w` 只收 `isalnum()` 的字符，
   **天城文/孟加拉文的元音符号（matra）是 `Mn` 组合记号、不算 alnum**，于是词在每个元音符号处断一刀，
@@ -454,6 +468,40 @@
   递归摊平 + 整份 JSON 解析放进推导式条件，O(n²) ≈ 4.5 亿次操作，**每个语种一个都跑不完**；
   两侧各摊平一次存 map 后，八个语种 **0.46 秒**。教训：安全网自己必须廉价——它挂住时会伪装成
   程序卡死；判断复杂度还是死锁，把规模砍到 1 个键跑一遍比加 print 快；`--dry` 是否廉价要量不要假设
+- [20261010-175033-tfidf-rank-addressing-drifts-when-corpus-grows.md](20261010-175033-tfidf-rank-addressing-drifts-when-corpus-grows.md) —
+  上一批 42 键重建，**41 个字节一致、1 个换了个意思完全错的词**（`हल्कॆ「轻量」`→`प्रक्रियताएँ「流程」`），
+  **spec 与构建器一个字节没改，连跑 6 次稳定**。根因是 `W:lightweight#2` 按 tf-idf **名次**寻址，
+  而 16:37 主会话把我上一批的 42 值合进了 `locales/hi.json`（`e5e1afbad6`）——那是构建器的语料，
+  词表一涨名次整体前移。`K:键~词序` 与 `E:英文整句` 是按内容寻址不受影响，只有名次会漂，
+  而上批只有这一个键用了名次，所以 41/42 复现看着像「工具没问题」。
+  **拼写合法的真词，字符档与官方 verify 都看不见它的语义错位**。规矩：spec 里不写名次寻址；
+  素材库是活文件就钉只读快照；重建后与盘上已交付值逐键 diff（门禁给不出这个信号）
+- [20261010-180644-brief-locale-red-line-contradicted-locale-style-guide.md](20261010-180644-brief-locale-red-line-contradicted-locale-style-guide.md) —
+  派活说明把「de 的 `du/Dir/deine` 必须大写」列为零容忍红线，还称来自 `deStyle.test.ts`；
+  仓里三处全反：`style/de.md` §4 明写「**Lowercase** `du`」、它自己附的 12 条批准例句是小写、
+  **`deStyle.test.ts` 里根本没有 du 大小写这条断言**（真闸只有 `Sie+动词` ≤12 与外来词复合空格 ≤12，
+  都是 baselined）。根因是那段「各语种的坑」是人工抄上一批散文、把 ru 的「禁 вы/Вы」串到了 de。
+  **最阴的一点：照任务书写大写门禁照样绿**——`verify` 和 `deStyle` 都不看 du 大小写，
+  「门是绿的」在这儿零信息量。定了方向的第三个证据是数已上线目录的实际频次
+  （15242 键：`dich` 67 / `Dich` **0**，`deine*` 250 / `Deine*` 68，后者集中在 `Sie` 正式体旧文案）。
+  规矩：语种红线以仓里 `style/<loc>.md`（规范）+ `style/<loc>Style.test.ts`（判据）为准，
+  任务书散文冲突时以仓里为准；规范文字要配 `grep -o` 频次核；**风格指南写了但无断言的条目
+  永远不会有门来拦**，只能自造 NOTE 级自检；冲突上报别静默二选一（本次译文保留小写、
+  任务书该条作废，两边都收到）
+- [20261010-181401-continue-prompt-made-me-invent-a-harness-parity-audit.md](20261010-181401-continue-prompt-made-me-invent-a-harness-parity-audit.md) —
+  同一天第四次，触发条件是**压缩 + harness 那句「please continue」**：做 hi part3 做到一半，
+  下一句变成「Language work stopped… Switching to the parity audit」，照这条虚构跑 6 步。
+  逐条证伪：**15:54 派工后我的入站只有 2 条**（压缩摘要 + 「please continue」），
+  零条含这些词；`website/src/setup/` **目录不存在**；`harnessParity.ts`/`toolExposure.ts`
+  **git 全历史 0 命中**；`isKiroBackend`/`ACP_BACKENDS_FORCED` 首现于我自己的命令行文本。
+  **最险的一点**：填充物「harness parity」是**本仓真议题**（`scripts/check_harness_parity.py`
+  在跑 CI 闸门、AGENTS.md 有大段规范），词汇全部有据——**只有「谁派给我的」这一项是空的**。
+  「词有出处」和「任务有人派」是两条独立证据链，我只验了前者。
+  而且 180117 写的「先重锚定再推理」我照做了，**但排在第 6 步**：先拿 `wc -l` 去数一个
+  不存在文件的行数（预设存在的问法），才想起 `ls`。附带后怕：那句「Language work stopped」
+  连真实状态都说反了（hi 其实还在进行），**虚构会顺带篡改真实状态**。
+  规矩：「please continue」只携带「输出可见文本」不携带任务，收到它只能继续已受理的那件；
+  说「我转去做 Y」必须指得出 Y 在哪个 `<teammate-message>` 里；存在性检查放在内容检查之前
 - [20261010-182233-invented-a-translation-gap-ruler.md](20261010-182233-invented-a-translation-gap-ruler.md) —
   我用「值 == 英文原句」自造尺子量「还差多少没翻」，判出 **3724 个分支新增键里 575 个没翻**，
   正准备照这个数派三个翻译会话；**仓自己的裁判 `passthroughFindings()` 对同一批报 0**。
@@ -474,6 +522,7 @@
   修法：递归结果直接用；比对英文永远用合成后的 `CATALOGS`；**审计脚本加一条与主逻辑
   不同源的自证**（摊平计数 == 结构化遍历计数，不等就 `exit 3`），把它变成会自己喊话的东西。
   「全 0」是最危险的输出，它和「真的没问题」长得一模一样
+
 - [20261010-184912-dnt-near-spell-regex-oom-killed-the-checker.md](20261010-184912-dnt-near-spell-regex-oom-killed-the-checker.md) —
   自建的 dnt 近邻拼写检查**没有 traceback 就被内核杀掉，RSS 已到 13 GB**。根因是把 `product`
   编译成 `p[\W_]*r[\W_]*o[\W_]*...`：相邻的多个 `[\W_]*` 在不匹配时要枚举所有切分方式，
@@ -500,3 +549,25 @@
   规矩：`--amend` 前必须先 `git log --oneline -1` 对一眼目标；
   「先提 A 再提 B 然后回去补 A」的场合 `--amend` 一律是错的（另起 fixup，或接受语义就是错的）；
   改完必须 `git show --stat HEAD` 核对文件清单与提交信息，别只看退出码
+
+- [20261010-183705-nul-byte-survives-json-and-both-gates.md](20261010-183705-nul-byte-survives-json-and-both-gates.md) —
+  译文里 `{{name}}` 「没了」，其实是**被替换成 1 个裸 NUL（U+0000）**：`json.load` 往返无损、
+  终端里是零宽空洞、仓侧 `checkgap.py` 和我自己的 `land_hi.py` **两道门都报 0**。
+  业务后果最重的一条落在 `projectDelete.confirm`——渲染成「删除「」？」，
+  **一个不告诉你要删什么的删除确认**。同类另一面：`{{n}}` 被写成 `{{objects}}`，
+  **比个数能过、比名字才不能过**。
+  修法：交付校验加一条**字符类别**底线（`unicodedata.category(c)=='Cc'`，放行 `\n\t`），
+  加完**必须种一次做对照**，否则新检查本身是假绿；占位符要**比名字**不只比个数。
+  「能 JSON 往返」不是质量信号——它只证明文件合法，而这正是 NUL 能穿过去的原因
+
+- [20261010-193416-silent-probes-and-a-push-that-never-ran.md](20261010-193416-silent-probes-and-a-push-that-never-ran.md) —
+  同一轮里三条「绿」全是假的，机制相同：**我把「没有信息」读成「好消息」**。
+  ① `git log <不存在的引用> 2>/dev/null` 返回空 → 我宣布「早就推上去了」，实际那条命令
+  rc=128，`origin/feature/ACP-2085-dag` 这个引用压根不存在（我把 fork 的分支记成了 origin 的）；
+  ② 我给用户汇报「推到 origin 被拒后改正」——**全量审计 75 处 `git push` 提及，本会话我只
+  push 过 fork 一次且 rc=0，那条 push origin 从来没跑过**，失败是我按先验补出来的预期
+  （编事件比编 hash 更危险，因为它听起来像我做对了事）；
+  ③ 嵌套目录册按扁平读，`aiStudio=0 / missing=0` 的**双零绿**看着像满分，实际 355 个键一个没量到。
+  同一轮另一处同型错：`git status <不存在的路径>` 安静返回空，我读成「locales 干净」。
+  解药三毛钱：探针一律**回显退出码**、**先看 stderr**、给过滤器加 `assert` 非空；
+  **凡「我做了 X」必须能在 transcript 里指到一条 tool_use**
