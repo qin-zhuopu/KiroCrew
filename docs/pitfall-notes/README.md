@@ -685,7 +685,7 @@
   **A/C 绿（正常）**、B/D 各报 1 条（正常），而 **E 臂假绿**——把坏提交
   `git worktree add --detach cab20f014e` 检出到干净树、再把那个缺失的 `.md` 以
   **untracked** 身份放回盘上，门就闭嘴了；同一时刻 `git ls-tree` 说该文件不在提交里。
-  根因在 `scripts/docs_lint.py:999`：`if resolved is None or resolved.exists()` ——
+  根因在 `scripts/docs_lint.py` 的 `check_links`：`if resolved is None or resolved.exists()` ——
   **门读的是文件系统，不是提交**，CLI 只有 `--root`（换目录）没有 `--rev`，
   「这个提交自洽吗」这个问题它根本没法回答。CI 安全是因为
   `.github/workflows/fast-gate.yml:447` 在全新 checkout 里跑（没有 untracked 文件），

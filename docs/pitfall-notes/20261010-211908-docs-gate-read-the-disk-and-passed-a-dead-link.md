@@ -3,7 +3,7 @@
 （同类：`20261010-155548-vocab-gate-proves-spelling-not-sense.md` 那一路「门只判它读得到的
 东西」。同一个根因，tr-hi 比我早两分钟落了一笔
 `20261010-211626-docs-lint-resolves-links-against-the-worktree-not-the-commit.md`
-（两臂 A/B，机制同引 `docs_lint.py:999`），**那笔是他独立跑出来的，不是抄我**；
+（两臂 A/B，机制同引 `scripts/docs_lint.py` 里 `check_links` 的那句 `resolved.exists()`），**那笔是他独立跑出来的，不是抄我**；
 本篇多的是 **D/E 两臂**（把坏提交检出后再验、以及假绿那一条）和退出码那一层。
 两篇都留着，读这篇的顺序：先看 E 臂。
 这篇不同的地方：**我知道那个提交有缺陷，还是拿门去验它，门说没问题**。
@@ -37,7 +37,7 @@ the link is fine. Both statements are about different worlds.
 
 ## Root cause
 
-`scripts/docs_lint.py:999`:
+`scripts/docs_lint.py` 的 `check_links`:
 
 ```python
 resolved = _resolve_link(doc, target, root)
@@ -58,7 +58,7 @@ unsafe condition is the **normal** condition here, not an edge case.
 
 Second trap, from the same table: **the exit code was 1 in every arm**, including the false
 green, because three pre-existing `line citations in prose` failures in
-`docs/task-specs/.../TASK.md` fail the run regardless. Reading "exit != 0" as "the gate is
+`docs/task-specs/2026/10/ACP-2085-req-session/TASK.md` fail the run regardless. Reading "exit != 0" as "the gate is
 unhappy with my change" is wrong in both directions on this repo today. Read the finding
 count **per named check**.
 
