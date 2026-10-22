@@ -22,7 +22,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import kiro_crew.dashboard.chat_folders as chat_folders
-from kiro_crew.dashboard.chat_folders import api_chat_folder_create, folder_dir_name
+from kiro_crew.dashboard.chat_folders import api_chat_folder_create
 from kiro_crew.dashboard.state import DashboardState, _ChatSlot
 
 PERSON = "fldr00000001"
@@ -102,8 +102,8 @@ class TestCreateWorkspaceDir:
         assert not body.get("project_dir")
 
     @pytest.mark.asyncio
-    async def test_nested_under_parent_project_dir(self, tmp_path, _workspace_root) -> None:
-        """A subfolder lands inside the nearest ancestor's directory, not the root."""
+    async def test_subfolder_still_lands_under_root(self, tmp_path, _workspace_root) -> None:
+        """Every folder goes to ~/workspaces/<name>, whatever its parent links."""
         parent_dir = tmp_path / "proj"
         parent_dir.mkdir()
         state = _state(_ChatSlot("chat-1-100"))
@@ -114,44 +114,33 @@ class TestCreateWorkspaceDir:
                 headers=HEADERS,
             )
             parent_body = await resp.json()
-            assert resp.status == 201
             resp = await client.post(
                 "/api/chat/folders",
-                json={
-                    "name": "api",
-                    "parent_id": parent_body["id"],
-                    "create_workspace_dir": True,
-                },
+                json={"name": "api", "parent_id": parent_body["id"], "create_workspace_dir": True},
                 headers=HEADERS,
             )
             body = await resp.json()
         assert resp.status == 201
-        assert (parent_dir / "api").is_dir()
-        assert body["project_dir"] == os.path.realpath(parent_dir / "api")
+        assert body["project_dir"] == os.path.realpath(_workspace_root / "api")
+        assert not (parent_dir / "api").exists()
 
     @pytest.mark.asyncio
-    async def test_same_name_gets_suffix(self, _workspace_root) -> None:
-        root = _workspace_root
+    async def test_same_name_reuses_dir(self, _workspace_root) -> None:
+        """No suffix: a second folder of one name points at the same directory."""
         state = _state(_ChatSlot("chat-1-100"))
         async with TestClient(TestServer(_make_app(state))) as client:
-            first = await (
-                await client.post(
-                    "/api/chat/folders",
-                    json={"name": "todo", "create_workspace_dir": True},
-                    headers=HEADERS,
-                )
-            ).json()
-            second_body = await (
-                await client.post(
-                    "/api/chat/folders",
-                    json={"name": "todo", "create_workspace_dir": True},
-                    headers=HEADERS,
-                )
-            ).json()
-        assert first["project_dir"].endswith(os.sep + "todo")
-        assert second_body["project_dir"].endswith(os.sep + "todo-2")
-        assert (root / "todo").is_dir()
-        assert (root / "todo-2").is_dir()
+            bodies = [
+                await (
+                    await client.post(
+                        "/api/chat/folders",
+                        json={"name": "todo", "create_workspace_dir": True},
+                        headers=HEADERS,
+                    )
+                ).json()
+                for _ in range(2)
+            ]
+        assert bodies[0]["project_dir"] == bodies[1]["project_dir"]
+        assert not (_workspace_root / "todo-2").exists()
 
     @pytest.mark.asyncio
     async def test_existing_unlinked_dir_is_reused(self, _workspace_root) -> None:
@@ -230,16 +219,24 @@ class TestCreateWorkspaceDir:
         assert not (root / "todo").exists()
 
 
-@pytest.mark.parametrize(
-    "name,expected",
-    [
-        ("todo", "todo"),
-        ("  my app  ", "my-app"),
-        ("a/b", "a-b"),
-        ("..", "folder"),
-        ("订单 系统", "订单-系统"),
-        ("..hidden", "hidden"),
-    ],
-)
-def test_folder_dir_name(name: str, expected: str) -> None:
-    assert folder_dir_name(name) == expected
+@pytest.mark.parametrize("name", ["Todo", "1abc", "-a", "my app", "a/b", "a_b", "订单", "..", ""])
+@pytest.mark.asyncio
+async def test_bad_name_refused(name: str, _workspace_root) -> None:
+    state = _state(_ChatSlot("chat-1-100"))
+    async with TestClient(TestServer(_make_app(state))) as client:
+        resp = await client.post(
+            "/api/chat/folders",
+            json={"name": name, "create_workspace_dir": True},
+            headers=HEADERS,
+        )
+        body = await resp.json()
+    assert resp.status == 400
+    assert body["code"] == "folder_dir_name_invalid"
+    assert not _workspace_root.exists()
+
+
+@pytest.mark.parametrize("name", ["a", "todo", "my-app-2", "x9"])
+def test_good_name_planned(name: str, _workspace_root) -> None:
+    assert chat_folders._plan_folder_workspace_dir(name) == os.path.join(
+        os.path.realpath(_workspace_root), name
+    )

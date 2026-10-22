@@ -1193,44 +1193,26 @@ class FolderCapError(FolderCreateError):
         )
 
 
-_DIR_NAME_BAD_CHARS = re.compile(r"[/\\\x00-\x1f]")
-_DIR_NAME_SPACES = re.compile(r"\s+")
+#: A ``create_workspace_dir`` folder name IS its directory name, so it must be a
+#: plain segment: a lowercase letter first, then lowercase letters, digits, '-'.
+FOLDER_DIR_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,99}$")
 
 
-def folder_dir_name(name: str) -> str:
-    """Map a folder name to one safe directory segment (rfc-folder-workspace-dir §2.1)."""
-    out = _DIR_NAME_BAD_CHARS.sub("-", name.strip())
-    out = _DIR_NAME_SPACES.sub("-", out)
-    out = out.strip(".-")[:100]
-    if out in ("", ".", ".."):
-        return "folder"
-    return out
+def _plan_folder_workspace_dir(name: str) -> str:
+    """Return ``~/workspaces/<name>`` for a ``create_workspace_dir`` create (§2.2).
 
-
-def _plan_folder_workspace_dir(folders: list[dict[str, Any]], parent_id: str, name: str) -> str:
-    """Pick the directory a ``create_workspace_dir`` folder create makes (§2.2).
-
-    Blocking (realpath/isdir): call through ``asyncio.to_thread``.
+    The name is used verbatim (no mapping, no suffix): an existing directory is
+    reused as-is. Blocking (realpath): call through ``asyncio.to_thread``.
     """
-    base = ""
-    raw_parent, err = _folder_declared_project(folders, parent_id) if parent_id else (None, None)
-    if raw_parent and not err:
-        resolved, verr = _validate_project_dir(raw_parent)
-        if not verr:
-            base = resolved
-    if not base:
-        base = os.path.realpath(os.path.expanduser(FOLDER_WORKSPACE_ROOT))
-    taken = {
-        str(f.get("project_dir") or "")
-        for f in folders
-        if isinstance(f, dict) and f.get("project_dir")
-    }
-    stem = folder_dir_name(name)
-    for i in range(1, 100):
-        candidate = os.path.join(base, stem if i == 1 else f"{stem}-{i}")
-        if candidate not in taken:
-            return candidate
-    raise FolderCreateError("no free directory name", "workspace_dir_exhausted")
+    name = name.strip()
+    if not FOLDER_DIR_NAME_RE.fullmatch(name):
+        raise FolderCreateError(
+            "folder name must start with a lowercase letter and contain only "
+            "lowercase letters, digits and '-'",
+            "folder_dir_name_invalid",
+        )
+    base = os.path.realpath(os.path.expanduser(FOLDER_WORKSPACE_ROOT))
+    return os.path.join(base, name)
 
 
 async def _drop_made_dir(path: str) -> None:
@@ -1645,12 +1627,9 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
                 },
                 status=403,
             )
-        folders_snapshot = [dict(f) for f in state._folders]
         try:
             planned = await asyncio.to_thread(
                 _plan_folder_workspace_dir,
-                folders_snapshot,
-                parent_id,
                 str(body.get("name") or ""),
             )
         except FolderCreateError as exc:
