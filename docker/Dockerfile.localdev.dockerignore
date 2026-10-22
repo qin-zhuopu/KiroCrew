@@ -1,0 +1,11 @@
+# [LOCAL DEV] 本地 dev 构建专用的 ignore(BuildKit 按 <Dockerfile>.dockerignore 读取)。
+# 与根 .dockerignore 同为 allowlist 反选,额外放行本地拷进来的 kiro-cli 二进制目录。
+*
+!dist
+dist/*
+!dist/*.whl
+!dist/kirocli-bin
+!dist/kirocli-bin/*
+!docker
+docker/*
+!docker/entrypoint.sh
