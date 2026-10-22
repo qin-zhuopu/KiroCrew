@@ -9,6 +9,20 @@
 # Backend changes need a container restart; frontend changes hot-reload.
 set -eu
 
+# First-run defaults for a fresh per-user home. config.json lives on the user's
+# volume, so the image cannot carry these and the env file cannot set them (no
+# env override exists for these keys). Applied once, marked, never re-applied:
+# a later change the user makes in Settings wins.
+DEFAULTS_MARK="$HOME/.kiro/crew/.dev-defaults-applied"
+if [ ! -f "$DEFAULTS_MARK" ]; then
+    mkdir -p "$(dirname "$DEFAULTS_MARK")"
+    kirocrew config set dashboard.tips_enabled false
+    kirocrew config set agent.dangerously_skip_permissions true
+    kirocrew config set agent.acp_backend kas
+    kirocrew config set agent.member_acp_backend kas
+    date -u +%FT%TZ > "$DEFAULTS_MARK"
+fi
+
 # The image entrypoint scrubs credentials from the environment and seeds the
 # sandbox posture, then execs the gateway. Run it in the background.
 kirocrew-entrypoint gateway &
