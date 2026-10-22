@@ -70,6 +70,10 @@ def _workspace_root(tmp_path, monkeypatch) -> Any:
     """Point FOLDER_WORKSPACE_ROOT at the test's own directory, uncreated."""
     root = tmp_path / "workspaces"
     monkeypatch.setattr(chat_folders, "FOLDER_WORKSPACE_ROOT", str(root))
+    # Never run the host's real ``aidlc``: tests that need it stub ``which``.
+    monkeypatch.setattr(
+        chat_folders, "FOLDER_AIDLC_INIT_ARGV", ("kirocrew-test-no-aidlc", "config")
+    )
     return root
 
 
@@ -246,8 +250,9 @@ def test_good_name_planned(name: str, _workspace_root) -> None:
 async def test_aidlc_init_runs_in_new_dir(_workspace_root, monkeypatch) -> None:
     calls: list[str] = []
 
-    async def _fake(path: str) -> None:
+    async def _fake(path: str) -> bool:
         calls.append(path)
+        return True
 
     monkeypatch.setattr(chat_folders, "_init_folder_aidlc", _fake)
     state = _state(_ChatSlot("chat-1-100"))
@@ -257,22 +262,24 @@ async def test_aidlc_init_runs_in_new_dir(_workspace_root, monkeypatch) -> None:
             json={"name": "todo", "create_workspace_dir": True},
             headers=HEADERS,
         )
+        body = await resp.json()
         await client.post("/api/chat/folders", json={"name": "plain"}, headers=HEADERS)
     assert resp.status == 201
     assert calls == [os.path.realpath(_workspace_root / "todo")]
+    assert body["default_agent"] == "aidlc"
 
 
 @pytest.mark.asyncio
 async def test_aidlc_missing_is_skipped(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: None)
-    await chat_folders._init_folder_aidlc(str(tmp_path))
+    assert await chat_folders._init_folder_aidlc(str(tmp_path)) is False
     assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.asyncio
 async def test_aidlc_failure_does_not_raise(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/false")
-    await chat_folders._init_folder_aidlc(str(tmp_path))
+    assert await chat_folders._init_folder_aidlc(str(tmp_path)) is False
 
 
 @pytest.mark.asyncio
@@ -312,3 +319,20 @@ async def test_aidlc_failure_restores_cli_json(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(chat_folders, "_run_folder_aidlc", _fail)
     await chat_folders._init_folder_aidlc(str(tmp_path))
     assert (settings / "cli.json").read_text() == '{"crew.key": 1}'
+
+
+@pytest.mark.asyncio
+async def test_failed_aidlc_keeps_default_agent_empty(_workspace_root, monkeypatch) -> None:
+    async def _fail(_path: str) -> bool:
+        return False
+
+    monkeypatch.setattr(chat_folders, "_init_folder_aidlc", _fail)
+    state = _state(_ChatSlot("chat-1-100"))
+    async with TestClient(TestServer(_make_app(state))) as client:
+        resp = await client.post(
+            "/api/chat/folders",
+            json={"name": "todo", "create_workspace_dir": True},
+            headers=HEADERS,
+        )
+        body = await resp.json()
+    assert body["default_agent"] == ""

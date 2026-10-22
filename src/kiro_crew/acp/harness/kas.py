@@ -250,6 +250,10 @@ def _missing_agent_reason(agent: str, session_key: str) -> str:
         return f'The agent "{agent}" can\'t start: its agent definition is missing.'
 
 
+#: ``1`` declares KAS workspace hooks at ``initialize`` (see ``client_capabilities``).
+KAS_WORKSPACE_HOOKS_ENV = "KIROCREW_KAS_WORKSPACE_HOOKS"
+
+
 class KasHarness(MembershipHarness):
     """The KAS relay host."""
 
@@ -402,7 +406,16 @@ class KasHarness(MembershipHarness):
 
     @property
     def client_capabilities(self) -> dict[str, Any]:
-        return KAS_CLIENT_CAPABILITIES
+        if os.environ.get(KAS_WORKSPACE_HOOKS_ENV, "").strip() != "1":
+            return KAS_CLIENT_CAPABILITIES
+        # Opt-in: let the v3 engine run the checkout's own ``.kiro/hooks/*.json``
+        # (Kiro's v2 hook format) -- what AI-DLC's ``kiro-ide`` harness relies
+        # on. Its documented client declaration is ``{enabled: true, v2: true}``.
+        meta = dict(KAS_CLIENT_CAPABILITIES.get("_meta") or {})
+        kiro = dict(meta.get("kiro") or {})
+        kiro["hooks"] = {"enabled": True, "v2": True}
+        meta["kiro"] = kiro
+        return {**KAS_CLIENT_CAPABILITIES, "_meta": meta}
 
     # ── Seam 3: session/new and session/load extras ──
 

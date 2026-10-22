@@ -1223,9 +1223,11 @@ def _plan_folder_workspace_dir(name: str) -> str:
 #: ``kiro`` backend would be ``kiro``. Skipped when ``aidlc`` is not installed.
 FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro-ide", "--yes")
 _FOLDER_AIDLC_INIT_TIMEOUT_S = 60.0
+#: The agent ``aidlc config`` installs into the checkout.
+FOLDER_AIDLC_AGENT = "aidlc"
 
 
-async def _init_folder_aidlc(path: str) -> None:
+async def _init_folder_aidlc(path: str) -> bool:
     """Best-effort ``aidlc config`` in ``path``; never fails the folder create.
 
     A reused directory may already hold the ``.kiro/settings/cli.json`` Crew
@@ -1236,11 +1238,12 @@ async def _init_folder_aidlc(path: str) -> None:
     exe = shutil.which(FOLDER_AIDLC_INIT_ARGV[0])
     if not exe:
         logger.info("aidlc not installed; skipping AI-DLC init for %s", path)
-        return
+        return False
     cli_json = os.path.join(path, ".kiro", "settings", "cli.json")
     prior = await asyncio.to_thread(_take_aside_cli_json, cli_json)
     ok = await _run_folder_aidlc(exe, path)
     await asyncio.to_thread(_merge_back_cli_json, cli_json, prior, ok)
+    return ok
 
 
 def _take_aside_cli_json(cli_json: str) -> dict[str, Any] | None:
@@ -1744,6 +1747,13 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         if not existed:
             made_dir = planned
         project_dir_in = planned
+        # Before the record: a folder AI-DLC set up defaults to its ``aidlc``
+        # agent (unless the caller named one), so a chat started in it runs
+        # the workflow instead of the generic agent.
+        if await _init_folder_aidlc(planned):
+            made_dir = ""  # now holds AI-DLC's files; never roll it back
+            if not str(body.get("default_agent") or "").strip():
+                body["default_agent"] = FOLDER_AIDLC_AGENT
     try:
         folder = await create_folder_record(
             state,
@@ -1800,8 +1810,6 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         if exc.code:
             return web.json_response({"error": str(exc), "code": exc.code}, status=400)
         return web.json_response({"error": str(exc)}, status=400)
-    if raw_flag:
-        await _init_folder_aidlc(project_dir_in)
     if folder.get("reused"):
         # Nothing was written: the caller's own same-name folder already sat
         # there. 200, not 201, so a client can tell reuse from creation.

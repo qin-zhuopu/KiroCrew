@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261022-171500 KAS 项目级助手与工作区 hooks](20261022-171500-kas-project-agent-and-workspace-hooks.md)
 - [20261022-090540-recover-dirty-worktree-stuck-in-merge](20261022-090540-recover-dirty-worktree-stuck-in-merge.md) — backing up a dirty, mid-merge, diverged working tree without `git stash`, then resetting to `origin/main`.
 - [20261022-113000-docker-dev-chat-session-new-timeout](20261022-113000-docker-dev-chat-session-new-timeout.md) — Docker dev container chat hangs on `session/new` 90s timeout: kiro-cli blocks downloading the MiniLM model through a slow proxy; seed the model + use a working proxy.
 - [20261022-140654-docker-dev-domain-and-login-expired](20261022-140654-docker-dev-domain-and-login-expired.md) — 开发容器套域名：host 网络进不了 webproxy、docker-gen 不刷新、缺 `KIROCREW_CORS_ORIGINS`、登录链接 5 分钟失效导致"会话已过期"。
