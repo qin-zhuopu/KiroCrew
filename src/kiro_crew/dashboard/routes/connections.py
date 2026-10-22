@@ -101,6 +101,11 @@ def register(app: web.Application) -> None:
     app.router.add_get("/api/mobile-connect/methods", api_mobile_connect_methods)
     app.router.add_post("/api/auth/refresh", api_auth_refresh)
     app.router.add_post("/api/auth/logout", api_auth_logout)
+    # Sign in with the company IAM (OIDC); both routes are token-gate bypassed
+    # and self-checking (one-time state + owner match). See auth_oidc.
+    from kiro_crew.dashboard.handlers import auth_oidc
+
+    auth_oidc.setup_routes(app)
 
     # Instances (multi-instance management) — owner-only, gated by instances.enabled
     app.router.add_get("/api/instances", handlers_instances.api_instances_list)

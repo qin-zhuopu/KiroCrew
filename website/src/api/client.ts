@@ -499,6 +499,24 @@ function setInstructionWithCommandChip(el: HTMLElement, sentence: string): void 
   el.append(chip, document.createTextNode(sentence.slice(at + command.length)))
 }
 
+/** Offer "Sign in with IAM" in the banner when the gateway has OIDC sign-in on. */
+async function appendIamSignIn(el: HTMLElement): Promise<void> {
+  try {
+    const r = await fetch('/api/auth/oidc/status', { credentials: 'include' })
+    if (!r.ok) return
+    const body = (await r.json()) as { available?: unknown; login_path?: unknown } | null
+    if (body?.available !== true || typeof body.login_path !== 'string') return
+    const a = document.createElement('a')
+    a.setAttribute('data-testid', 'iam-sign-in')
+    a.href = body.login_path + '?return=' + encodeURIComponent(location.pathname + location.search)
+    a.textContent = i18nT('api.client.sign_in_with_iam')
+    a.style.cssText =
+      'margin-left:12px;padding:4px 12px;border-radius:4px;background:#fff;color:#7f1d1d;' +
+      'font-weight:600;text-decoration:none;'
+    el.insertBefore(a, el.lastChild)
+  } catch { /* no IAM offer; the paste path stays */ }
+}
+
 function showSessionExpiredBanner(lead?: string): void {
   if (_sessionExpiredShown) return
   _sessionExpiredShown = true
@@ -634,6 +652,7 @@ function showSessionExpiredBanner(lead?: string): void {
     i18nT('api.client.run_kirocrew_token_then_paste_sign_in_url'),
   )
   el.append(b, instruction, input, failure)
+  void appendIamSignIn(el)
   const dismiss = document.createElement('button')
   dismiss.textContent = '✕'
   dismiss.style.cssText =

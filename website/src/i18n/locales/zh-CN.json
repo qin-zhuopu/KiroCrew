@@ -284,7 +284,8 @@
       "stream_ended_without_completion": "流在完成前结束",
       "token_not_accepted": "该登录 URL 未被接受。请重新运行 kirocrew token，然后将新的登录 URL 粘贴到下方。",
       "token_exchange_unreachable": "无法连接到网关，因此没有校验登录 URL。请确认它正在运行，然后再按一次 Enter。",
-      "unexpected_server_response": "服务器响应异常"
+      "unexpected_server_response": "服务器响应异常",
+      "sign_in_with_iam": "用 IAM 登录"
     }
   },
   "app": {

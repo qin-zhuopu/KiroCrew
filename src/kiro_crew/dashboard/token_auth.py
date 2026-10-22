@@ -16,6 +16,7 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 from collections import OrderedDict
 from collections.abc import Callable, Iterable
 from functools import partial
@@ -479,6 +480,11 @@ _BYPASS_EXACT = {
     # without this entry every `kirocrew logout` is denied 403 by the middleware
     # before the handler (and its audit events) ever run.
     "/api/logout",
+    # IAM (OIDC) sign-in: a browser with no session must reach both; each checks
+    # its own one-time state and the owner match (handlers/auth_oidc.py).
+    "/api/auth/oidc/login",
+    "/api/auth/oidc/callback",
+    "/api/auth/oidc/status",
     "/api/theme/boot",
     # Liveness/readiness probes (rec #6): orchestrators / load balancers carry
     # no auth cookie, so these must be reachable without a token. Each exposes
@@ -768,6 +774,7 @@ _403_HTML = (
     "<p>On a device already signed in, open <strong>Settings → Security → Sign in on mobile</strong>, "
     "then send the sign-in link to this device. Or paste a sign-in link below.</p>"
     "<p>No other signed-in device? Run <code>kirocrew token</code> in your terminal, then paste the URL below.</p>"
+    "{oidc}"
     "<input id='u' type='text' placeholder='Paste sign-in link or token…' autofocus>"
     "<button onclick='go()'>Connect</button>"
     "<div class='err' id='e'>Invalid URL</div>"
@@ -3873,6 +3880,25 @@ def _credential_mismatch_detail(expected: str, provided: str) -> str:
     )
 
 
+def _oidc_button(request: web.Request) -> str:
+    """The "Sign in with IAM" button, only when IAM sign-in is usable here."""
+    try:
+        from kiro_crew.dashboard.handlers import auth_oidc
+
+        if not auth_oidc.oidc_login_available(request):
+            return ""
+        ret = urllib.parse.quote(auth_oidc.safe_return_path(request.path_qs), safe="")
+    except Exception:
+        logger.warning("OIDC button unavailable", exc_info=True)
+        return ""
+    return (
+        f"<p><a href='{auth_oidc.LOGIN_PATH}?return={ret}' "
+        "style='display:inline-block;padding:10px 24px;border-radius:8px;"
+        "background:#2563eb;color:#fff;font-weight:600;text-decoration:none'>"
+        "Sign in with IAM</a></p><p>or</p>"
+    )
+
+
 def _deny(request: web.Request, reason: str, code: str = "") -> web.Response:
     headers = {"X-Auth-Required": "true"}
     if request.path.startswith("/api/"):
@@ -3887,7 +3913,7 @@ def _deny(request: web.Request, reason: str, code: str = "") -> web.Response:
             {"error": reason, "code": code or "forbidden"}, status=403, headers=headers
         )
     return web.Response(
-        text=_403_HTML.format(reason=reason),
+        text=_403_HTML.format(reason=reason, oidc=_oidc_button(request)),
         status=403,
         content_type="text/html",
         headers=headers,

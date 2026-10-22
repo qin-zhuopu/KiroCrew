@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261022-180000 IAM 登录回来没写 cookie](20261022-180000-oidc-signin-cookie-not-set.md)
 - [20261022-171500 KAS 项目级助手与工作区 hooks](20261022-171500-kas-project-agent-and-workspace-hooks.md)
 - [20261022-090540-recover-dirty-worktree-stuck-in-merge](20261022-090540-recover-dirty-worktree-stuck-in-merge.md) — backing up a dirty, mid-merge, diverged working tree without `git stash`, then resetting to `origin/main`.
 - [20261022-113000-docker-dev-chat-session-new-timeout](20261022-113000-docker-dev-chat-session-new-timeout.md) — Docker dev container chat hangs on `session/new` 90s timeout: kiro-cli blocks downloading the MiniLM model through a slow proxy; seed the model + use a working proxy.
