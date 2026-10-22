@@ -325,4 +325,17 @@ describe('MarkdownPanel binary gate', () => {
     expect(screen.queryByTestId('binary-file-card')).toBeNull()
     expect(screen.getByTestId('pierre-editor')).toBeInTheDocument()
   })
+
+  it('previews an .html file by default and toggles to the source editor and back', async () => {
+    const user = userEvent.setup()
+    renderPanel({ filePath: '/home/user/site/index.html', content: '<h1>hi</h1>' })
+    expect(document.querySelector('iframe')?.tagName).toBe('IFRAME')
+    expect(screen.queryByTestId('pierre-editor')).toBeNull()
+    const edit = screen.getAllByRole('button', { name: 'Edit' })[0]
+    await user.click(edit)
+    await waitFor(() => expect(screen.getByTestId('pierre-editor')).toBeInTheDocument())
+    expect(document.querySelector('iframe')).toBeNull()
+    await user.click(screen.getAllByRole('button', { name: 'Preview' })[0])
+    await waitFor(() => expect(document.querySelector('iframe')?.tagName).toBe('IFRAME'))
+  })
 })

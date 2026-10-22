@@ -357,7 +357,10 @@ export default memo(forwardRef<MarkdownPanelHandle, Props>(function MarkdownPane
   const ext = extOf(filePath)
   const fileType = detectFileType(filePath)
   const isMarkdown = MD_EXTS.has(ext)
-  const isRichType = RICH_FILE_TYPES.includes(fileType)
+  // HTML previews like markdown (rendered by default, Edit opens the source
+  // editor, Preview returns): rich while previewing, plain source while editing.
+  const isHtml = fileType === 'html'
+  const isRichType = RICH_FILE_TYPES.includes(fileType) && !(isHtml && editing)
   // A text diff needs the file as text. The content-backed rich types (json,
   // csv, html, ...) are text with a viewer on top, so they diff like code; only
   // the byte-backed ones have no text to diff. A wtdiff tab opens locked to
@@ -462,7 +465,7 @@ export default memo(forwardRef<MarkdownPanelHandle, Props>(function MarkdownPane
   // return to; code files stay in source mode (Cancel just discards edits).
   // Also gates Cancel's "return to preview" — there is no preview to return
   // to, and no buffer to discard.
-  const canPreview = isMarkdown && !showBinaryCard
+  const canPreview = (isMarkdown || isHtml) && !showBinaryCard
   const handleCancel = useCallback(async () => {
     if (!dirty) { if (canPreview) setEditing(false); return }
     if (!(await confirm({
