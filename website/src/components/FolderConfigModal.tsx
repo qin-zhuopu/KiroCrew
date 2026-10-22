@@ -68,6 +68,9 @@ interface Props {
    *  Retry action on the error line so recovery never requires dismissing the
    *  modal (closing would discard a mid-draft form). */
   onRetryTags: () => void
+  /** create only: show just the name field; the server creates the folder's
+   *  directory (rfc-folder-workspace-dir). Ignored when mode='edit'. */
+  nameOnly?: boolean
   /** Resolves on a persisted save; REJECTS on failure so the modal can stay
    *  open with the draft intact and surface the reason. */
   onSubmit: (draft: FolderConfigDraft) => Promise<void>
@@ -118,7 +121,7 @@ function sameDirs(a: string[], b: string[]): boolean {
  * spatial cue the inline input got for free from its own indentation.
  */
 export default function FolderConfigModal({
-  open, onClose, mode, parentId, folder, folders, installedAgents, globalDefaultAgent, availableTags, availableTagsFailed, onRetryTags, onSubmit,
+  open, onClose, mode, parentId, folder, folders, installedAgents, globalDefaultAgent, availableTags, availableTagsFailed, onRetryTags, onSubmit, nameOnly,
 }: Props) {
   const [draft, setDraft] = useState<FolderConfigDraft>(EMPTY)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -253,6 +256,12 @@ export default function FolderConfigModal({
 
   const trimmedName = draft.name.trim()
   const canSubmit = trimmedName.length > 0
+  // Name-only create: the server makes the folder's directory, so the six fields
+  // that describe one (color / icon / tags / project dir / steering dirs /
+  // default agent) have nothing to say here. They are withheld from the render
+  // only — every draft value, touch mark and submit path stays as it was, and an
+  // 'edit' modal keeps all of them whatever the caller passes.
+  const minimal = mode === 'create' && !!nameOnly
 
   // A folder can reference an agent that is no longer installed (uninstalled or
   // renamed). Without an option for it the select falls back to showing the
@@ -399,6 +408,7 @@ export default function FolderConfigModal({
           {/* Color — always visible, compact. Leading "no color" swatch
            *  doubles as the remove affordance, so there is no separate reset
            *  control. */}
+          {!minimal && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.color')}</span>
             <div className="flex items-center gap-1 flex-wrap">
@@ -431,6 +441,7 @@ export default function FolderConfigModal({
               })}
             </div>
           </div>
+          )}
 
           {/* Icon — an emoji replacing the default folder glyph. Left empty,
            *  the folder keeps the default glyph — generation never runs
@@ -441,6 +452,7 @@ export default function FolderConfigModal({
            *  icon + regenerate_icon in one request, so the two stay exclusive
            *  here. No client-side emoji validation — the server 400s on
            *  anything but a single emoji and the error renders above. */}
+          {!minimal && (
           <label htmlFor="folder-config-icon-input" className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.icon')}</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -494,6 +506,7 @@ export default function FolderConfigModal({
               </span>
             )}
           </label>
+          )}
 
           {/* Tags — chips from the tag vocabulary, copied onto every new chat
            *  filed into this folder. Three vocabulary states, three renders:
@@ -508,7 +521,7 @@ export default function FolderConfigModal({
            *  shift when the vocabulary resolves after open. FAILED renders an
            *  error line, not the loading hint — a dead query must not assert
            *  an in-progress state indefinitely. */}
-          {availableTags === undefined ? (
+          {!minimal && (availableTags === undefined ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.tags')}</span>
               {availableTagsFailed ? (
@@ -591,9 +604,10 @@ export default function FolderConfigModal({
                 {i18nT('components.folderConfigModal.tags_empty_hint')}
               </span>
             </div>
-          )}
+          ))}
 
           {/* Project directory */}
+          {!minimal && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.project_directory')}</span>
             <div className="flex gap-2">
@@ -619,12 +633,14 @@ export default function FolderConfigModal({
               <span className="text-[11px] text-muted-strong">{i18nT('components.folderConfigModal.project_dir_hint')}</span>
             )}
           </div>
+          )}
 
           {/* Extra steering directories — an ordered list of directory rows the
            *  user builds with the SAME ProjectPicker the project-dir field uses
            *  (routed through pickerTarget='steering'). Ancestor dirs accumulate
            *  and are shown read-only below, so the user sees the full effective
            *  set without being able to edit a parent's contribution here. */}
+          {!minimal && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.steering_dirs')}</span>
             {draft.steeringDirs.length > 0 && (
@@ -668,6 +684,7 @@ export default function FolderConfigModal({
             )}
             <span className="text-[11px] text-muted-strong">{i18nT('components.folderConfigModal.steering_dirs_hint')}</span>
           </div>
+          )}
 
           {/* Default agent. SearchableSelect renders a <button>, not a <select>,
            *  so this block is a plain div like the project-directory one above
@@ -677,6 +694,7 @@ export default function FolderConfigModal({
            *  ProjectPicker's does below. A Radix Popover is safe here because
            *  Modal's focus trap only acts on Tab; a Radix Dialog's trap would
            *  pull focus back out of the portaled popup and dismiss it. */}
+          {!minimal && (
           <div className="flex flex-col gap-1.5">
             <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">
               <Zap size={12} className="shrink-0" /> {i18nT('components.folderConfigModal.default_agent')}
@@ -712,6 +730,7 @@ export default function FolderConfigModal({
               <span className="text-[11px] text-muted-strong">{i18nT('components.folderConfigModal.default_agent_hint')}</span>
             )}
           </div>
+          )}
         </div>
       </Modal>
 

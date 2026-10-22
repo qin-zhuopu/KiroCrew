@@ -1238,4 +1238,33 @@ describe('FolderConfigModal', () => {
       expect(err.textContent).toContain('Could not save the folder.')
     })
   })
+
+  describe('nameOnly', () => {
+    it('create shows only the name field — the server makes the directory', () => {
+      // rfc-folder-workspace-dir: a new folder's directory is created by the
+      // server, so nothing that describes an existing one has a place here.
+      // `availableTags: []` is the KNOWN-EMPTY vocabulary, the state that would
+      // otherwise render the tag section's onboarding hint — asserting it away
+      // only means something when the section has something to render.
+      open({ nameOnly: true, availableTags: [] })
+      expect(screen.getByTestId('folder-config-name')).toBeTruthy()
+      expect(screen.getByTestId('folder-config-destination')).toBeTruthy()
+      expect(screen.queryByTestId('folder-config-project-dir')).toBeNull()
+      expect(screen.queryByTestId('folder-config-color-reset')).toBeNull()
+      expect(screen.queryByTestId('folder-config-icon')).toBeNull()
+      expect(screen.queryByTestId('folder-config-browse')).toBeNull()
+      expect(screen.queryByTestId('folder-config-steering-add')).toBeNull()
+      expect(screen.queryByTestId('folder-config-tags-empty')).toBeNull()
+    })
+
+    it('is ignored in edit mode — Folder settings keeps every field', () => {
+      // The flag is documented as create-only; an existing folder still needs
+      // its project dir, tags and agent editable.
+      const f = folder('f1', { name: 'Payments', project_dir: '/srv/pay' })
+      open({ nameOnly: true, mode: 'edit', folder: f, folders: [f] })
+      expect(screen.getByTestId('folder-config-project-dir')).toBeTruthy()
+      expect(screen.getByTestId('folder-config-color-reset')).toBeTruthy()
+      expect(screen.getByTestId('folder-config-browse')).toBeTruthy()
+    })
+  })
 })

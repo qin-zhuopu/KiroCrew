@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import time
 import unicodedata
 import uuid
@@ -65,6 +66,10 @@ logger = logging.getLogger(__name__)
 #: authoritative while the lock is held, which is the same reason the parent is
 #: re-checked and ``order`` recounted there.
 MAX_CHAT_FOLDERS = 500
+
+#: Default parent directory for the project directory a sidebar folder create
+#: makes when ``create_workspace_dir`` is set (rfc-folder-workspace-dir).
+FOLDER_WORKSPACE_ROOT = "~/workspaces"
 
 _folder_icon_lock = LoopBoundLock()
 
@@ -1188,6 +1193,61 @@ class FolderCapError(FolderCreateError):
         )
 
 
+_DIR_NAME_BAD_CHARS = re.compile(r"[/\\\x00-\x1f]")
+_DIR_NAME_SPACES = re.compile(r"\s+")
+
+
+def folder_dir_name(name: str) -> str:
+    """Map a folder name to one safe directory segment (rfc-folder-workspace-dir §2.1)."""
+    out = _DIR_NAME_BAD_CHARS.sub("-", name.strip())
+    out = _DIR_NAME_SPACES.sub("-", out)
+    out = out.strip(".-")[:100]
+    if out in ("", ".", ".."):
+        return "folder"
+    return out
+
+
+def _plan_folder_workspace_dir(folders: list[dict[str, Any]], parent_id: str, name: str) -> str:
+    """Pick the directory a ``create_workspace_dir`` folder create makes (§2.2).
+
+    Blocking (realpath/isdir): call through ``asyncio.to_thread``.
+    """
+    base = ""
+    raw_parent, err = _folder_declared_project(folders, parent_id) if parent_id else (None, None)
+    if raw_parent and not err:
+        resolved, verr = _validate_project_dir(raw_parent)
+        if not verr:
+            base = resolved
+    if not base:
+        base = os.path.realpath(os.path.expanduser(FOLDER_WORKSPACE_ROOT))
+    taken = {
+        str(f.get("project_dir") or "")
+        for f in folders
+        if isinstance(f, dict) and f.get("project_dir")
+    }
+    stem = folder_dir_name(name)
+    for i in range(1, 100):
+        candidate = os.path.join(base, stem if i == 1 else f"{stem}-{i}")
+        if candidate not in taken:
+            return candidate
+    raise FolderCreateError("no free directory name", "workspace_dir_exhausted")
+
+
+async def _drop_made_dir(path: str) -> None:
+    """Remove a directory THIS request created, only while it is still empty."""
+    if not path:
+        return
+
+    def _rm() -> None:
+        try:
+            if os.path.isdir(path) and not os.listdir(path):
+                os.rmdir(path)
+        except OSError:
+            logger.warning("could not remove unused folder directory %s", path, exc_info=True)
+
+    await asyncio.to_thread(_rm)
+
+
 async def create_folder_record(
     state: DashboardState,
     *,
@@ -1549,12 +1609,72 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
     if refused is not None:
         return refused
     parent_id = str(body.get("parent_id") or "")
+    raw_flag = body.get("create_workspace_dir", False)
+    if not isinstance(raw_flag, bool):
+        return web.json_response(
+            {
+                "error": "create_workspace_dir must be a boolean",
+                "code": "create_workspace_dir_invalid",
+            },
+            status=400,
+        )
+    project_dir_in = str(body.get("project_dir") or "")
+    made_dir = ""  # set only when THIS request created the directory
+    if raw_flag:
+        if project_dir_in.strip():
+            return web.json_response(
+                {
+                    "error": "create_workspace_dir cannot be combined with project_dir",
+                    "code": "create_workspace_dir_conflict",
+                },
+                status=400,
+            )
+        if rl_source != "dashboard" or request_app:
+            sel().log_api_access(
+                caller=request_app or rl_caller,
+                operation="chat.folder_workspace_dir",
+                outcome="denied",
+                source="not_person",
+                resources=f"parent={parent_id}",
+                error="only the person may create a folder workspace directory",
+            )
+            return web.json_response(
+                {
+                    "error": "only the dashboard owner may create a folder directory",
+                    "code": "create_workspace_dir_forbidden",
+                },
+                status=403,
+            )
+        folders_snapshot = [dict(f) for f in state._folders]
+        try:
+            planned = await asyncio.to_thread(
+                _plan_folder_workspace_dir,
+                folders_snapshot,
+                parent_id,
+                str(body.get("name") or ""),
+            )
+        except FolderCreateError as exc:
+            return web.json_response({"error": str(exc), "code": exc.code}, status=400)
+        existed = await asyncio.to_thread(os.path.isdir, planned)
+        try:
+            await asyncio.to_thread(os.makedirs, planned, exist_ok=True)
+        except OSError as exc:
+            return web.json_response(
+                {
+                    "error": f"cannot create directory: {exc}",
+                    "code": "workspace_dir_create_failed",
+                },
+                status=400,
+            )
+        if not existed:
+            made_dir = planned
+        project_dir_in = planned
     try:
         folder = await create_folder_record(
             state,
             name=str(body.get("name") or ""),
             parent_id=parent_id,
-            project_dir=str(body.get("project_dir") or ""),
+            project_dir=project_dir_in,
             default_agent=str(body.get("default_agent") or "").strip(),
             color=str(body.get("color") or ""),
             icon=icon_val,
@@ -1571,6 +1691,7 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
             claim_parent_for_person=rl_source == "dashboard",
         )
     except FolderNameExistsError as exc:
+        await _drop_made_dir(made_dir)
         sel().log_api_access(
             caller=request_app or rl_caller,
             operation="chat.folder_create",
@@ -1581,6 +1702,7 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         )
         return web.json_response({"error": str(exc), "code": exc.code}, status=409)
     except FolderOwnershipError as exc:
+        await _drop_made_dir(made_dir)
         sel().log_api_access(
             caller=request_app,
             operation="chat.folder_create",
@@ -1591,8 +1713,10 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         )
         return web.json_response({"error": str(exc), "code": exc.code}, status=403)
     except FolderCapError as exc:
+        await _drop_made_dir(made_dir)
         return web.json_response({"error": str(exc), "code": exc.code}, status=429)
     except FolderCreateError as exc:
+        await _drop_made_dir(made_dir)
         # Inline literals rather than one hoisted payload dict: the error-code
         # contract scan reads the body at the `json_response` site, and a local
         # reads as an opaque body there (test/test_error_code_contract.py). The
@@ -1617,6 +1741,14 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         source=source,
         resources=str(folder["id"]),
     )
+    if raw_flag:
+        sel().log_api_access(
+            caller=caller,
+            operation="chat.folder_workspace_dir",
+            outcome="allowed",
+            source=source,
+            resources=project_dir_in,
+        )
     return web.json_response(folder, status=201)
 
 

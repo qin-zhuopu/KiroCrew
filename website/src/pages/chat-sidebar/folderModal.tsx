@@ -22,6 +22,7 @@ export function renderFolderModal(shell: SidebarScope, folderModal: FolderModalT
           availableTags={tagsData}
           availableTagsFailed={tagsQueryFailed}
           onRetryTags={() => { void refetchTags() }}
+          nameOnly={folderModal.mode === 'create'}
           onClose={() => setFolderModal(null)}
           onSubmit={async draft => {
             // AWAIT the mutation and only close on success. The backend rejects a
@@ -39,6 +40,7 @@ export function renderFolderModal(shell: SidebarScope, folderModal: FolderModalT
                 icon: draft.icon,
                 tags: draft.tags,
                 steeringDirs: draft.steeringDirs,
+                createWorkspaceDir: true,
               })
               // Creating a folder while flat view is on would otherwise appear
               // to do nothing (flat rendering skips folder blocks in both the

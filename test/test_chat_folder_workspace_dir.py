@@ -1,0 +1,245 @@
+"""The ``create_workspace_dir`` flag on ``POST /api/chat/folders``.
+
+Pins the folder create that MAKES the directory it files into
+(rfc-folder-workspace-dir): who may ask for it, where it lands, what a name
+collision resolves to, and that a directory this request created is cleaned up
+when the create itself fails.
+
+The three helpers ``_state`` / ``_make_app`` / ``HEADERS`` are copies of the ones
+in ``test_chat_folder_icons.py`` — ``HEADERS`` carries no ``X-Internal-Secret``,
+so ``_audit_origin`` classifies it as the browser (``source == "dashboard"``),
+which is the only origin allowed to use the flag.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+import kiro_crew.dashboard.chat_folders as chat_folders
+from kiro_crew.dashboard.chat_folders import api_chat_folder_create, folder_dir_name
+from kiro_crew.dashboard.state import DashboardState, _ChatSlot
+
+PERSON = "fldr00000001"
+
+
+def _state(*slots: _ChatSlot, folders: list[dict[str, Any]] | None = None) -> DashboardState:
+    state = MagicMock(spec=DashboardState)
+    state._folders = [] if folders is None else folders
+    state._slots = {s.key: s for s in slots}
+    state.push_slots_update = MagicMock()
+    state.conversation_log = None
+
+    async def _mutate(fn: Any, on_committed: Any = None) -> Any:
+        changed, value = fn(state._folders)
+        if changed and on_committed is not None:
+            # The real store runs the hook under the lock only after the
+            # write is proven; this fake always "persists", so a changed
+            # transaction is a committed one.
+            on_committed()
+        return value
+
+    state.mutate_folders = AsyncMock(side_effect=_mutate)
+    return state
+
+
+def _make_app(state: DashboardState) -> web.Application:
+    app = web.Application()
+    app["state"] = state
+
+    @web.middleware
+    async def _publish_app(request: web.Request, handler: Any) -> Any:
+        request["app"] = ""
+        return await handler(request)
+
+    app.middlewares.append(_publish_app)
+    app.router.add_post("/api/chat/folders", api_chat_folder_create)
+    return app
+
+
+HEADERS = {"X-Session-Key": "dashboard:chat-1-100"}
+
+
+@pytest.fixture(autouse=True)
+def _workspace_root(tmp_path, monkeypatch) -> Any:
+    """Point FOLDER_WORKSPACE_ROOT at the test's own directory, uncreated."""
+    root = tmp_path / "workspaces"
+    monkeypatch.setattr(chat_folders, "FOLDER_WORKSPACE_ROOT", str(root))
+    return root
+
+
+class TestCreateWorkspaceDir:
+    @pytest.mark.asyncio
+    async def test_flag_creates_top_level_dir(self, _workspace_root) -> None:
+        root = _workspace_root
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/folders",
+                json={"name": "todo", "create_workspace_dir": True},
+                headers=HEADERS,
+            )
+            body = await resp.json()
+        assert resp.status == 201
+        assert (root / "todo").is_dir()
+        assert body["project_dir"] == os.path.realpath(root / "todo")
+
+    @pytest.mark.asyncio
+    async def test_no_flag_creates_nothing(self, _workspace_root) -> None:
+        """The absent flag is byte-identical to today's create: no directory."""
+        root = _workspace_root
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post("/api/chat/folders", json={"name": "todo"}, headers=HEADERS)
+            body = await resp.json()
+        assert resp.status == 201
+        assert not root.exists()
+        assert not body.get("project_dir")
+
+    @pytest.mark.asyncio
+    async def test_nested_under_parent_project_dir(self, tmp_path, _workspace_root) -> None:
+        """A subfolder lands inside the nearest ancestor's directory, not the root."""
+        parent_dir = tmp_path / "proj"
+        parent_dir.mkdir()
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/folders",
+                json={"name": "p", "project_dir": str(parent_dir)},
+                headers=HEADERS,
+            )
+            parent_body = await resp.json()
+            assert resp.status == 201
+            resp = await client.post(
+                "/api/chat/folders",
+                json={
+                    "name": "api",
+                    "parent_id": parent_body["id"],
+                    "create_workspace_dir": True,
+                },
+                headers=HEADERS,
+            )
+            body = await resp.json()
+        assert resp.status == 201
+        assert (parent_dir / "api").is_dir()
+        assert body["project_dir"] == os.path.realpath(parent_dir / "api")
+
+    @pytest.mark.asyncio
+    async def test_same_name_gets_suffix(self, _workspace_root) -> None:
+        root = _workspace_root
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            first = await (
+                await client.post(
+                    "/api/chat/folders",
+                    json={"name": "todo", "create_workspace_dir": True},
+                    headers=HEADERS,
+                )
+            ).json()
+            second_body = await (
+                await client.post(
+                    "/api/chat/folders",
+                    json={"name": "todo", "create_workspace_dir": True},
+                    headers=HEADERS,
+                )
+            ).json()
+        assert first["project_dir"].endswith(os.sep + "todo")
+        assert second_body["project_dir"].endswith(os.sep + "todo-2")
+        assert (root / "todo").is_dir()
+        assert (root / "todo-2").is_dir()
+
+    @pytest.mark.asyncio
+    async def test_existing_unlinked_dir_is_reused(self, _workspace_root) -> None:
+        """An existing directory no folder holds is reused, never cleared."""
+        root = _workspace_root
+        existing = root / "todo"
+        existing.mkdir(parents=True)
+        keep = existing / "notes.md"
+        keep.write_text("keep me\n", encoding="utf-8")
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/folders",
+                json={"name": "todo", "create_workspace_dir": True},
+                headers=HEADERS,
+            )
+            body = await resp.json()
+        assert resp.status == 201
+        assert keep.read_text(encoding="utf-8") == "keep me\n"
+        assert body["project_dir"] == os.path.realpath(existing)
+
+    @pytest.mark.asyncio
+    async def test_flag_must_be_bool(self, _workspace_root) -> None:
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/folders",
+                json={"name": "todo", "create_workspace_dir": "true"},
+                headers=HEADERS,
+            )
+            body = await resp.json()
+        assert resp.status == 400
+        assert body["code"] == "create_workspace_dir_invalid"
+        assert not _workspace_root.exists()
+
+    @pytest.mark.asyncio
+    async def test_flag_conflicts_with_project_dir(self, tmp_path, _workspace_root) -> None:
+        root = _workspace_root
+        linked = tmp_path / "already"
+        linked.mkdir()
+        state = _state(_ChatSlot("chat-1-100"))
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/folders",
+                json={
+                    "name": "todo",
+                    "project_dir": str(linked),
+                    "create_workspace_dir": True,
+                },
+                headers=HEADERS,
+            )
+            body = await resp.json()
+        assert resp.status == 400
+        assert body["code"] == "create_workspace_dir_conflict"
+        assert not root.exists()
+
+    @pytest.mark.asyncio
+    async def test_failed_create_removes_new_dir(self, _workspace_root) -> None:
+        """The directory is rolled back when the record never lands."""
+        root = _workspace_root
+        state = _state(_ChatSlot("chat-1-100"))
+        with patch.object(
+            chat_folders,
+            "create_folder_record",
+            AsyncMock(side_effect=chat_folders.FolderCreateError("boom")),
+        ):
+            async with TestClient(TestServer(_make_app(state))) as client:
+                resp = await client.post(
+                    "/api/chat/folders",
+                    json={"name": "todo", "create_workspace_dir": True},
+                    headers=HEADERS,
+                )
+                body = await resp.json()
+        assert resp.status == 400
+        assert body["error"] == "boom"
+        assert not (root / "todo").exists()
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("todo", "todo"),
+        ("  my app  ", "my-app"),
+        ("a/b", "a-b"),
+        ("..", "folder"),
+        ("订单 系统", "订单-系统"),
+        ("..hidden", "hidden"),
+    ],
+)
+def test_folder_dir_name(name: str, expected: str) -> None:
+    assert folder_dir_name(name) == expected
