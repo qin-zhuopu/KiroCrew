@@ -240,3 +240,36 @@ def test_good_name_planned(name: str, _workspace_root) -> None:
     assert chat_folders._plan_folder_workspace_dir(name) == os.path.join(
         os.path.realpath(_workspace_root), name
     )
+
+
+@pytest.mark.asyncio
+async def test_aidlc_init_runs_in_new_dir(_workspace_root, monkeypatch) -> None:
+    calls: list[str] = []
+
+    async def _fake(path: str) -> None:
+        calls.append(path)
+
+    monkeypatch.setattr(chat_folders, "_init_folder_aidlc", _fake)
+    state = _state(_ChatSlot("chat-1-100"))
+    async with TestClient(TestServer(_make_app(state))) as client:
+        resp = await client.post(
+            "/api/chat/folders",
+            json={"name": "todo", "create_workspace_dir": True},
+            headers=HEADERS,
+        )
+        await client.post("/api/chat/folders", json={"name": "plain"}, headers=HEADERS)
+    assert resp.status == 201
+    assert calls == [os.path.realpath(_workspace_root / "todo")]
+
+
+@pytest.mark.asyncio
+async def test_aidlc_missing_is_skipped(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: None)
+    await chat_folders._init_folder_aidlc(str(tmp_path))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_aidlc_failure_does_not_raise(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/false")
+    await chat_folders._init_folder_aidlc(str(tmp_path))

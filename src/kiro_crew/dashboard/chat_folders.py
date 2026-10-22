@@ -7,6 +7,7 @@ import asyncio
 import logging
 import os
 import re
+import shutil
 import time
 import unicodedata
 import uuid
@@ -1215,6 +1216,48 @@ def _plan_folder_workspace_dir(name: str) -> str:
     return os.path.join(base, name)
 
 
+#: Run inside a ``create_workspace_dir`` folder's directory once it exists, so a
+#: new project starts AI-DLC-ready. ``--harness kiro`` matches the default
+#: ``agent.acp_backend`` (``kiro-cli acp``, the v2 engine); KAS/v3 would be
+#: ``kiro-ide``. Skipped when ``aidlc`` is not installed.
+FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro", "--yes")
+_FOLDER_AIDLC_INIT_TIMEOUT_S = 60.0
+
+
+async def _init_folder_aidlc(path: str) -> None:
+    """Best-effort ``aidlc config`` in ``path``; never fails the folder create."""
+    exe = shutil.which(FOLDER_AIDLC_INIT_ARGV[0])
+    if not exe:
+        logger.info("aidlc not installed; skipping AI-DLC init for %s", path)
+        return
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            exe,
+            *FOLDER_AIDLC_INIT_ARGV[1:],
+            cwd=path,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+    except OSError:
+        logger.warning("could not start aidlc in %s", path, exc_info=True)
+        return
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), _FOLDER_AIDLC_INIT_TIMEOUT_S)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        logger.warning("aidlc init timed out in %s", path)
+        return
+    if proc.returncode != 0:
+        logger.warning(
+            "aidlc init failed in %s (exit %s): %s",
+            path,
+            proc.returncode,
+            out.decode("utf-8", "replace")[-500:],
+        )
+
+
 async def _drop_made_dir(path: str) -> None:
     """Remove a directory THIS request created, only while it is still empty."""
     if not path:
@@ -1704,6 +1747,8 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         if exc.code:
             return web.json_response({"error": str(exc), "code": exc.code}, status=400)
         return web.json_response({"error": str(exc)}, status=400)
+    if raw_flag:
+        await _init_folder_aidlc(project_dir_in)
     if folder.get("reused"):
         # Nothing was written: the caller's own same-name folder already sat
         # there. 200, not 201, so a client can tell reuse from creation.
