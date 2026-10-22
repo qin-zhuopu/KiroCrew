@@ -321,8 +321,10 @@ describe('ChatSidebar — list-view folder header', () => {
     expect(host.getAttribute('data-parent')).toBe('f1')
     modal.draft = { name: 'Gamma', color: '#abcdef', projectDir: '', defaultAgent: 'builder', touched: ['name'] }
     fireEvent.click(screen.getByTestId('folder-modal-submit'))
+    // A sidebar create always asks the server to make the folder's directory
+    // (rfc-folder-workspace-dir), so the flag rides on every create payload.
     await waitFor(() => expect(mocks.createChatFolder).toHaveBeenCalledWith(
-      'Gamma', 'f1', { project_dir: undefined, default_agent: 'builder', color: '#abcdef' },
+      'Gamma', 'f1', { project_dir: undefined, default_agent: 'builder', color: '#abcdef', create_workspace_dir: true },
     ))
     // Only a successful create closes the modal.
     await waitFor(() => expect(screen.queryByTestId('folder-modal')).toBeNull())
