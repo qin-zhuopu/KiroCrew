@@ -1217,10 +1217,10 @@ def _plan_folder_workspace_dir(name: str) -> str:
 
 
 #: Run inside a ``create_workspace_dir`` folder's directory once it exists, so a
-#: new project starts AI-DLC-ready. ``--harness kiro`` matches the default
-#: ``agent.acp_backend`` (``kiro-cli acp``, the v2 engine); KAS/v3 would be
-#: ``kiro-ide``. Skipped when ``aidlc`` is not installed.
-FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro", "--yes")
+#: new project starts AI-DLC-ready. ``--harness kiro-ide`` matches the
+#: ``agent.acp_backend`` = ``kas`` (``kiro-cli acp --agent-engine v3``); the v2
+#: ``kiro`` backend would be ``kiro``. Skipped when ``aidlc`` is not installed.
+FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro-ide", "--yes")
 _FOLDER_AIDLC_INIT_TIMEOUT_S = 60.0
 
 
