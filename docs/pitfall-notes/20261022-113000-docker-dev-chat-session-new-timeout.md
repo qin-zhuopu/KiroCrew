@@ -69,7 +69,12 @@ What it was NOT (each ruled out by a direct experiment):
 3. Run with the documented sandbox flags (docs/guides/docker.md, Option A) on a
    fresh volume; on this host the probe still finds no backend, so
    `KIROCREW_ALLOW_UNSANDBOXED=1` makes the entrypoint seed the documented
-   Option B posture (`sandbox=auto` + `sandbox_allow_unsandboxed_exec=true`):
+   Option B posture (`sandbox=auto` + `sandbox_allow_unsandboxed_exec=true`).
+   (Update 2026-10-22 14:06: the container now runs on the `webproxy` network
+   instead of `--network=host` so it can carry a domain — see
+   [20261022-140654](20261022-140654-docker-dev-domain-and-login-expired.md).
+   Sandbox posture and YOLO: [20261022-140655](20261022-140655-docker-dev-sandbox-yolo-and-rebuild.md).)
+   The original command was:
    ```bash
    docker run -d --name kirocrew-dev --network=host \
      --security-opt apparmor=unconfined \

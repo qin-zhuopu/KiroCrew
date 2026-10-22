@@ -9,3 +9,8 @@ code changes never need to update them.
 
 - [20261022-090540-recover-dirty-worktree-stuck-in-merge](20261022-090540-recover-dirty-worktree-stuck-in-merge.md) — backing up a dirty, mid-merge, diverged working tree without `git stash`, then resetting to `origin/main`.
 - [20261022-113000-docker-dev-chat-session-new-timeout](20261022-113000-docker-dev-chat-session-new-timeout.md) — Docker dev container chat hangs on `session/new` 90s timeout: kiro-cli blocks downloading the MiniLM model through a slow proxy; seed the model + use a working proxy.
+- [20261022-140654-docker-dev-domain-and-login-expired](20261022-140654-docker-dev-domain-and-login-expired.md) — 开发容器套域名：host 网络进不了 webproxy、docker-gen 不刷新、缺 `KIROCREW_CORS_ORIGINS`、登录链接 5 分钟失效导致"会话已过期"。
+- [20261022-140655-docker-dev-sandbox-yolo-and-rebuild](20261022-140655-docker-dev-sandbox-yolo-and-rebuild.md) — 内核禁 userns 时用 Option B、别手写 `sandbox=off`、全局 YOLO 靠 `dangerously_skip_permissions`、wheel 镜像改代码要重建。
+- [20261022-140656-host-dev-fullstack-after-branch-switch](20261022-140656-host-dev-fullstack-after-branch-switch.md) — 本机 dev-fullstack：切分支缺依赖、Vite 换端口触发 CSRF、DISPLAY 不对、CDP WebSocket 403。
+- [20261022-140657-chat-folder-is-not-a-directory](20261022-140657-chat-folder-is-not-a-directory.md) — 侧边栏文件夹只是分组标签，项目目录要另挂；文件夹 / 项目目录 / 工作区三者的区别。
+- [20261022-140658-file-panel-preview-edit-limits](20261022-140658-file-panel-preview-edit-limits.md) — 右侧文件面板按后缀能预览/能编辑的清单，Pierre 编辑器的能力，以及截断/遮挡内容仍可保存的风险。
