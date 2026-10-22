@@ -273,3 +273,42 @@ async def test_aidlc_missing_is_skipped(tmp_path, monkeypatch) -> None:
 async def test_aidlc_failure_does_not_raise(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/false")
     await chat_folders._init_folder_aidlc(str(tmp_path))
+
+
+@pytest.mark.asyncio
+async def test_aidlc_merges_existing_cli_json(tmp_path, monkeypatch) -> None:
+    """A Crew-written cli.json is set aside for aidlc and merged back."""
+    import json
+
+    settings = tmp_path / ".kiro" / "settings"
+    settings.mkdir(parents=True)
+    (settings / "cli.json").write_text(json.dumps({"crew.key": 1, "chat.defaultAgent": "x"}))
+
+    async def _fake_run(_exe: str, path: str) -> bool:
+        assert not (settings / "cli.json").exists()
+        (settings / "cli.json").write_text(json.dumps({"chat.defaultAgent": "aidlc"}))
+        return True
+
+    monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/true")
+    monkeypatch.setattr(chat_folders, "_run_folder_aidlc", _fake_run)
+    await chat_folders._init_folder_aidlc(str(tmp_path))
+    assert json.loads((settings / "cli.json").read_text()) == {
+        "chat.defaultAgent": "aidlc",
+        "crew.key": 1,
+    }
+    assert not (settings / "cli.json.kirocrew-aside").exists()
+
+
+@pytest.mark.asyncio
+async def test_aidlc_failure_restores_cli_json(tmp_path, monkeypatch) -> None:
+    settings = tmp_path / ".kiro" / "settings"
+    settings.mkdir(parents=True)
+    (settings / "cli.json").write_text('{"crew.key": 1}')
+
+    async def _fail(_exe: str, _path: str) -> bool:
+        return False
+
+    monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/true")
+    monkeypatch.setattr(chat_folders, "_run_folder_aidlc", _fail)
+    await chat_folders._init_folder_aidlc(str(tmp_path))
+    assert (settings / "cli.json").read_text() == '{"crew.key": 1}'

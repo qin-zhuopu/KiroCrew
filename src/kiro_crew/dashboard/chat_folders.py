@@ -4,6 +4,7 @@ LLM emoji generator here serves both chat folders and the artifact library."""
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -1225,11 +1226,61 @@ _FOLDER_AIDLC_INIT_TIMEOUT_S = 60.0
 
 
 async def _init_folder_aidlc(path: str) -> None:
-    """Best-effort ``aidlc config`` in ``path``; never fails the folder create."""
+    """Best-effort ``aidlc config`` in ``path``; never fails the folder create.
+
+    A reused directory may already hold the ``.kiro/settings/cli.json`` Crew
+    writes for a session there, which ``aidlc`` refuses as an unowned config
+    conflict. That file is set aside for the run and its keys merged back into
+    the one ``aidlc`` writes (``aidlc``'s own keys win); restored on failure.
+    """
     exe = shutil.which(FOLDER_AIDLC_INIT_ARGV[0])
     if not exe:
         logger.info("aidlc not installed; skipping AI-DLC init for %s", path)
         return
+    cli_json = os.path.join(path, ".kiro", "settings", "cli.json")
+    prior = await asyncio.to_thread(_take_aside_cli_json, cli_json)
+    ok = await _run_folder_aidlc(exe, path)
+    await asyncio.to_thread(_merge_back_cli_json, cli_json, prior, ok)
+
+
+def _take_aside_cli_json(cli_json: str) -> dict[str, Any] | None:
+    try:
+        with open(cli_json, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        logger.warning("unreadable %s; leaving it for aidlc", cli_json, exc_info=True)
+        return None
+    if not isinstance(data, dict):
+        return None
+    os.replace(cli_json, cli_json + ".kirocrew-aside")
+    return data
+
+
+def _merge_back_cli_json(cli_json: str, prior: dict[str, Any] | None, ok: bool) -> None:
+    if prior is None:
+        return
+    aside = cli_json + ".kirocrew-aside"
+    try:
+        if not ok or not os.path.exists(cli_json):
+            os.replace(aside, cli_json)
+            return
+        with open(cli_json, encoding="utf-8") as fh:
+            merged = json.load(fh)
+        if not isinstance(merged, dict):
+            merged = {}
+        for key, value in prior.items():
+            merged.setdefault(key, value)
+        with open(cli_json, "w", encoding="utf-8") as fh:
+            json.dump(merged, fh, indent=2)
+            fh.write("\n")
+        os.remove(aside)
+    except (OSError, ValueError):
+        logger.warning("could not merge %s back after aidlc", cli_json, exc_info=True)
+
+
+async def _run_folder_aidlc(exe: str, path: str) -> bool:
     try:
         proc = await asyncio.create_subprocess_exec(
             exe,
@@ -1241,14 +1292,14 @@ async def _init_folder_aidlc(path: str) -> None:
         )
     except OSError:
         logger.warning("could not start aidlc in %s", path, exc_info=True)
-        return
+        return False
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), _FOLDER_AIDLC_INIT_TIMEOUT_S)
     except asyncio.TimeoutError:
         proc.kill()
         await proc.wait()
         logger.warning("aidlc init timed out in %s", path)
-        return
+        return False
     if proc.returncode != 0:
         logger.warning(
             "aidlc init failed in %s (exit %s): %s",
@@ -1256,6 +1307,8 @@ async def _init_folder_aidlc(path: str) -> None:
             proc.returncode,
             out.decode("utf-8", "replace")[-500:],
         )
+        return False
+    return True
 
 
 async def _drop_made_dir(path: str) -> None:
