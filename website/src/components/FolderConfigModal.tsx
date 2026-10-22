@@ -323,6 +323,8 @@ export default function FolderConfigModal({
       const code = e instanceof ApiError ? parseErrorCode(e.body) : undefined
       if (code === 'icon_invalid') {
         setIconErr(true)
+      } else if (code === 'folder_dir_name_invalid') {
+        setSaveErr(i18nT('components.folderConfigModal.name_invalid'))
       } else {
         setSaveErr(e instanceof Error && e.message ? e.message : i18nT('components.folderConfigModal.save_failed'))
       }

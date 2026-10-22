@@ -2528,7 +2528,8 @@
       "tags_loading_hint": "Loading tags…",
       "tags_error_hint": "Tags couldn't load.",
       "tags_retry": "Retry",
-      "top_level": "Top level"
+      "top_level": "Top level",
+      "name_invalid": "Folder name must start with a lowercase letter and use only lowercase letters, digits and '-'."
     },
     "folderColorNames": {
       "amber": "Amber",

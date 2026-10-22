@@ -6912,7 +6912,8 @@
       "tags_loading_hint": "正在加载标签…",
       "tags_error_hint": "无法加载标签。",
       "tags_retry": "重试",
-      "top_level": "顶层"
+      "top_level": "顶层",
+      "name_invalid": "文件夹名称必须以小写字母开头，只能包含小写字母、数字和减号。"
     },
     "folderSuggestionCard": {
       "folder_suggestion": "文件夹建议",

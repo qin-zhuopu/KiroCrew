@@ -103,9 +103,9 @@ class TestUiLanguageSection:
 
     def test_injected_for_custom_agents(self, tmp_path):
         """Custom agents render into the same dashboard chrome."""
-        _seed_language("fr")
+        _seed_language("zh-CN")
         ctx = _builder(tmp_path).build_session_context(agent="my-custom-agent")
-        assert "[UI LANGUAGE] fr" in ctx
+        assert "[UI LANGUAGE] zh-CN" in ctx
 
     def test_minimal_context_includes_it(self, tmp_path):
         """Cron runs still paint tool-call pills, so the contract applies —
@@ -304,7 +304,7 @@ class TestNormalizeUiLanguageTag:
     """
 
     def test_a_shipped_tag_is_returned_verbatim(self):
-        for tag in ("en", "zh-CN", "ja", "pt"):
+        for tag in ("en", "zh-CN"):
             assert normalize_ui_language_tag(tag) == tag
 
     def test_surrounding_whitespace_is_tolerated(self):

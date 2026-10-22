@@ -13,16 +13,6 @@
  */
 
 import zhCN from './locales/zh-CN.json'
-import hi from './locales/hi.json'
-import es from './locales/es.json'
-import fr from './locales/fr.json'
-import bn from './locales/bn.json'
-import pt from './locales/pt.json'
-import ru from './locales/ru.json'
-import de from './locales/de.json'
-import ja from './locales/ja.json'
-import ko from './locales/ko.json'
-import it from './locales/it.json'
 import enXA from './locales/en-XA.json'
 import { EN_TRANSLATION } from './enCatalog'
 
@@ -49,16 +39,6 @@ import { EN_TRANSLATION } from './enCatalog'
 const AUTHORED_CATALOGS: Record<string, { translation: Record<string, unknown> }> = {
   en: { translation: EN_TRANSLATION },
   'zh-CN': { translation: zhCN },
-  hi: { translation: hi },
-  es: { translation: es },
-  fr: { translation: fr },
-  bn: { translation: bn },
-  pt: { translation: pt },
-  ru: { translation: ru },
-  de: { translation: de },
-  ja: { translation: ja },
-  ko: { translation: ko },
-  it: { translation: it },
 }
 
 /**

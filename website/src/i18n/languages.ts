@@ -54,16 +54,6 @@ export interface LanguageEntry {
 export const SUPPORTED_LANGUAGES: readonly LanguageEntry[] = [
   { code: 'en', label: 'English' },
   { code: 'zh-CN', label: '简体中文' },
-  { code: 'hi', label: 'हिन्दी' },
-  { code: 'es', label: 'Español' },
-  { code: 'fr', label: 'Français' },
-  { code: 'bn', label: 'বাংলা' },
-  { code: 'pt', label: 'Português' },
-  { code: 'ru', label: 'Русский' },
-  { code: 'de', label: 'Deutsch' },
-  { code: 'ja', label: '日本語' },
-  { code: 'ko', label: '한국어' },
-  { code: 'it', label: 'Italiano' },
   /**
    * Pseudolocale, not a language. Every string is accented, padded to the IBM/W3C
    * expansion budget and bracketed, so in an `en-XA` build any plain-Latin text on
