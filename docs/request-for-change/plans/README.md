@@ -15,3 +15,4 @@ that, and read the **State** column here for whether a plan is being worked.
 | [2026-09-23-outbound-instance-transport.md](2026-09-23-outbound-instance-transport.md) | [rfc-outbound-instance-transport.md](../rfc-outbound-instance-transport.md) | **Unstarted.** 0 of 6 phases done at `18f9984b0`: `src/kiro_crew/instances/transports/` has zero hits and `CONNECTION_METHODS` carries no `outbound` entry. Phase 2 is a pure refactor of a seam three methods already branch on, and must land green before phase 3 begins. |
 
 Indexed from [../README.md](../README.md).
+- [2026-10-23-studio-nav-and-smoke-cleanup.md](2026-10-23-studio-nav-and-smoke-cleanup.md)

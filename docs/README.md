@@ -62,3 +62,5 @@ Two constraints that are easy to miss:
   recurse, so a subdirectory would ship in the sdist but not the wheel.
 - **User-facing docs belong in that packaged tree, not here.** An internal
   engineering note that lands in it ships to every `pip install`.
+
+Local fork: [prd/](prd/README.md) · [design/](design/README.md)
