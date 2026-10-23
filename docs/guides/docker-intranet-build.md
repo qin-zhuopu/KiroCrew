@@ -34,7 +34,7 @@
 | 系统软件包 | `docker/apt-packages.txt` | 阿里云 Debian 镜像 | 只在做基础层时，或者设了 `APT_UPDATE=1` |
 | kiro-cli | `docker/versions.env` 的 `KIRO_CLI_VERSION` | AWS（经代理），先缓存到 `dist/kirocli-bin/<架构>/` | 不联网 |
 | Node.js | `NODE_VERSION` | 阿里云 `nodejs-release`，先缓存到 `dist/node-cache/` | 不联网 |
-| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/`。MinIO 上现在没有 x64 版（见第十节） | 不联网 |
+| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/`。从 `2.11.1-jereh.27` 起才有 Linux x64 版（见第十节） | 不联网 |
 | jereh-cli | `JEREH_CLI_VERSION` | 内网 Nexus 的 npm 源 | 连内网 Nexus |
 | Python 依赖包 | wheel 安装包里写的 | 内网 Nexus 的 `pypi-public` | 连内网 Nexus |
 | Kiro Crew 本身 | `dist/kirocrew-*.whl` | 本机 `make wheel` 打出来的 | 不联网 |
@@ -384,7 +384,7 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 ## 九、还没做的
 
 - Nexus 上没有 Debian 源。有了以后，`APT_MIRROR` 传 Nexus 的地址，系统软件包也能走内网。
-- x64 镜像还做不出来：MinIO 上的 aidlc 没有 Linux x64 版，要等 aidlc 发一个带 x64 的版本（见第十节）。
+- arm64 和 x64 是两个单独的标签，还没有合成一个同时支持两种架构的标签。
 - IAM 的 JWT 还不在凭据名单里，用环境变量传进去不会被存进数据卷。
 - `dev-user-container.sh` 还在用旧镜像，还没换成本文的内网镜像。
 - 语义搜索模型还没做进镜像，每个新数据卷都要拷一次（见 6.5）。
@@ -398,16 +398,25 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 
 1. **缓存在本机做**：`AIDLC_LOCAL_BINARY=<x64 版 aidlc> docker/cache-build-deps.sh --arch amd64`。
    kiro-cli 存到 `dist/kirocli-bin/amd64/`，Node.js 存 `linux-x64` 的包。
-2. **aidlc 必须用发布里自带的 x64 版**。MinIO 上每个 aidlc 版本只发布了 `linux-arm64` 和 `windows-x64`，
-   所以现在 x64 镜像做不出来，缓存脚本和构建都会在这一步停下并说明原因。
-   - **自己编一个 x64 版塞进去行不通**，试过了：x64 版本身能编出来（见下），但安装程序会核对 `version.json` 里列出的文件，
-     清单里多出一个发布里没有的文件就报 `checksums.txt contains unknown asset`；不改清单又报
-     `release manifest does not provide aidlc-linux-x64`。
-   - 正确做法是让 aidlc 发一个带 x64 的版本：在 aidlc-workflows 仓库运行
-     `bun scripts/citizen-release.ts --with-binaries --targets linux-arm64,linux-x64,windows-x64`。
-   - 在 arm64 机器上交叉编译 x64 版时，bun 要先下载 x64 版的 bun 运行时（约 40 MB）。不设
-     `BUN_CONFIG_REGISTRY=https://nexus.jereh.cn/repository/npm-public/` 会卡住不动，10 分钟都没有输出；
-     设了以后从 Nexus 下载约 3 分钟，下好后会留在本机。
+2. **aidlc 必须用发布里自带的 x64 版**。`2.11.1-jereh.26` 及以前的版本只发布了 `linux-arm64` 和 `windows-x64`；
+   `2.11.1-jereh.27` 加了 `linux-x64`，其余内容和 26 相同。用更早的版本时，缓存脚本和构建都会在这一步停下并说明原因。
+   - **自己编一个 x64 版塞进去行不通**，试过了：安装程序会核对 `version.json` 里列出的文件，清单里多出一个发布里没有的文件就报
+     `checksums.txt contains unknown asset`；不改清单又报 `release manifest does not provide aidlc-linux-x64`。
+   - 要的平台不在发布里时，让 aidlc 发一个带它的版本。在 aidlc-workflows 仓库里，从上一个版本的标签开一个 worktree，
+     写好 `docs/jereh-fork/releases/<新版本>.md` 并提交，再运行：
+
+     ```bash
+     env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+       BUN_CONFIG_REGISTRY=https://nexus.jereh.cn/repository/npm-public/ \
+       bun scripts/citizen-release.ts --version <新版本> --with-binaries \
+       --targets linux-arm64,linux-x64,windows-x64 --force --no-upload
+     ```
+
+     先用 `--no-upload` 只构建，把 `build/release` 拷到两种机器的容器里离线装一遍；没问题再去掉 `--no-upload` 正式发布。
+     `--force` 是因为代码和上一版一样，不加会报 "nothing to release"。正式发布会更新 `latest.json`，所有人 `aidlc update` 都会拿到它。
+   - 在 arm64 机器上交叉编译 x64 版时，bun 要先下载 x64 版的 bun 运行时（约 40 MB）。不设 `BUN_CONFIG_REGISTRY` 会卡住不动，
+     10 分钟都没有输出；设了以后从 Nexus 下载约 3 分钟，下好后会留在本机。
+   - 发布脚本报 "uploaded" 之后马上去 MinIO 查，可能还查不到（实测过一次），过一会儿再查。
 3. **把构建要用的文件打包传过去**：wheel、`dist/kirocli-bin/amd64`、x64 的 Node.js 包、`dist/aidlc-cache`、
    两个 Dockerfile、`apt-packages.txt`、`entrypoint.sh`。不传 `.dockerignore`：只传构建要用的文件，
    就不需要它；而且 Docker 20.10 不一定认 `<Dockerfile>.dockerignore`。
@@ -429,6 +438,14 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 
 整套步骤写在 `/tmp/kc-x64-build.sh` 里（临时脚本，没有放进仓库），每一步都打北京时间。
 
-目前做到哪：x64 基础层已经推到 Harbor（`kirocrew-dev-base:3.12-trixie-amd64-20261023` 和
-`3.12-trixie-amd64`），通过反向隧道装系统软件包用了 14 分钟。应用层在 x64 机器上已经能装好 kiro-cli、Node.js、
-jc 和 Python 包，只差 aidlc。
+现状（2026-10-23）：两种架构都已推到 Harbor，都在容器里验证过（健康检查 200，kiro-cli 2.33.1、Node.js 24.22.1、
+aidlc 2.11.1-jereh.27、jc 1.0.36-dev.8 都在，`jc env` 的值重启后还在）。
+
+| 标签 | 架构 |
+|---|---|
+| `kirocrew-dev-base:3.12-trixie-amd64-20261023`、`3.12-trixie-amd64` | x64 基础层 |
+| `kirocrew-dev-base:3.12-trixie-arm64-20261023`、`3.12-trixie-arm64` | arm64 基础层 |
+| `kirocrew-dev:0.9.0-amd64-intranet` | x64 应用镜像 |
+| `kirocrew-dev:0.9.0-arm64-intranet`、`dev-intranet` | arm64 应用镜像 |
+
+x64 基础层通过反向隧道装系统软件包，用了 14 分钟。
