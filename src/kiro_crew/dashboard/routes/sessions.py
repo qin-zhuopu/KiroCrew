@@ -77,6 +77,7 @@ def register(app: web.Application) -> None:
     # Folders
     app.router.add_get("/api/chat/folders", chat.api_chat_folders)
     app.router.add_post("/api/chat/folders", chat.api_chat_folder_create)
+    app.router.add_post("/api/chat/folders/suggest-name", chat.api_chat_folder_suggest_name)
     # Deliberately OUTSIDE /api/chat: app API grants are prefix-matched, so a
     # pre-existing app permission for /api/chat/folders (folder CRUD) must not
     # silently inherit host-filesystem enumeration. The scaffolder app is

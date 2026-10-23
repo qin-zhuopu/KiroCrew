@@ -392,3 +392,39 @@ def test_project_scope_is_read_live(tmp_path) -> None:
     assert chat_folders.read_project_scope(str(tmp_path)) == "citizen-prototype"
     f.write_text(json.dumps({"flags": {"defaultScope": "citizen-full"}}))
     assert chat_folders.read_project_scope(str(tmp_path)) == "citizen-full"
+
+
+@pytest.mark.parametrize(
+    "raw,taken,expected",
+    [
+        ("member-points\n", set(), "member-points"),
+        ("`Asset Repair Tracker`", set(), "asset-repair-tracker"),
+        ("member-points", {"member-points"}, "member-points-2"),
+        ("2fast", set(), None),
+        ("", set(), None),
+        ("会员积分", set(), None),
+    ],
+)
+def test_clean_slug(raw: str, taken: set, expected) -> None:
+    assert chat_folders.clean_slug(raw, taken) == expected
+
+
+@pytest.mark.asyncio
+async def test_suggest_name_unconfigured_and_prompt(monkeypatch, _workspace_root) -> None:
+    for k in (
+        chat_folders.SLUG_LLM_URL_ENV,
+        chat_folders.SLUG_LLM_KEY_ENV,
+        chat_folders.SLUG_LLM_MODEL_ENV,
+    ):
+        monkeypatch.delenv(k, raising=False)
+    app = _make_app(_state(_ChatSlot("chat-1-100")))
+    app.router.add_post("/api/chat/folders/suggest-name", chat_folders.api_chat_folder_suggest_name)
+    async with TestClient(TestServer(app)) as client:
+        r = await client.post(
+            "/api/chat/folders/suggest-name", json={"description": "x"}, headers=HEADERS
+        )
+        assert r.status == 503 and (await r.json())["code"] == "slug_llm_unconfigured"
+    assert (
+        "第一个字符必须是小写字母" in chat_folders.SLUG_PROMPT
+        and "{existing}" in chat_folders.SLUG_PROMPT
+    )

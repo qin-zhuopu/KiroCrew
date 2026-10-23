@@ -1,3 +1,4 @@
+import { api } from '../api/client'
 import ProjectTypeSwitch, { projectTypeLabel, type ProjectType } from './ProjectTypeSwitch'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Zap, FolderOpen, ChevronRight, Check, Plus, X } from 'lucide-react'
@@ -130,6 +131,7 @@ export default function FolderConfigModal({
 }: Props) {
   const [draft, setDraft] = useState<FolderConfigDraft>(EMPTY)
   const [projectType, setProjectType] = useState<ProjectType>(defaultProjectType)
+  const [description, setDescription] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   // Which field the shared ProjectPicker is currently feeding: 'project'
   // REPLACES the scalar project_dir; 'steering' PUSHES the picked path into the
@@ -261,13 +263,14 @@ export default function FolderConfigModal({
   }, [folders, mode, folder?.parent_id, folder?.owner_app, parentId])
 
   const trimmedName = draft.name.trim()
-  const canSubmit = trimmedName.length > 0
   // Name-only create: the server makes the folder's directory, so the six fields
   // that describe one (color / icon / tags / project dir / steering dirs /
   // default agent) have nothing to say here. They are withheld from the render
   // only — every draft value, touch mark and submit path stays as it was, and an
   // 'edit' modal keeps all of them whatever the caller passes.
   const minimal = mode === 'create' && !!nameOnly
+  // Name-only create asks for a DESCRIPTION; the name is derived from it on submit.
+  const canSubmit = minimal ? description.trim().length > 0 : trimmedName.length > 0
 
   // A folder can reference an agent that is no longer installed (uninstalled or
   // renamed). Without an option for it the select falls back to showing the
@@ -318,7 +321,9 @@ export default function FolderConfigModal({
     if (!sameDirs(draft.steeringDirs, seeded.steeringDirs)) edited.push('steeringDirs')
     setSaving(true); setSaveErr(''); setIconErr(false)
     try {
-      await onSubmit({ ...draft, name: trimmedName, touched: edited, ...(minimal ? { projectType } : {}) })
+      // Name-only create: the server turns the description into the directory name.
+      const name = minimal ? (await api.suggestProjectName(description.trim())).name : trimmedName
+      await onSubmit({ ...draft, name, touched: minimal ? ['name'] : edited, ...(minimal ? { projectType } : {}) })
     } catch (e) {
       // Stay open, keep every field, and say why. An icon rejection is the one
       // failure with a field to point at: anchor it there, localized, instead
@@ -337,7 +342,7 @@ export default function FolderConfigModal({
     } finally {
       setSaving(false)
     }
-  }, [canSubmit, saving, draft, trimmedName, onSubmit, minimal, projectType])
+  }, [canSubmit, saving, draft, trimmedName, onSubmit, minimal, projectType, description])
 
 
   // The inline input this replaced held ONE field; the modal holds four, so an
@@ -379,7 +384,7 @@ export default function FolderConfigModal({
           <ErrorNotice message={saveErr} testId="folder-config-error" />
 
           {/* Read-only destination. Not an input: the entry point already fixed it. */}
-          <div data-testid="folder-config-destination" className="flex items-center gap-1.5 flex-wrap text-[11.5px] text-muted bg-bg-accent border border-border rounded-lg px-3 py-2">
+          {!minimal && (<div data-testid="folder-config-destination" className="flex items-center gap-1.5 flex-wrap text-[11.5px] text-muted bg-bg-accent border border-border rounded-lg px-3 py-2">
             <span className="text-text font-medium">{i18nT('components.folderConfigModal.top_level')}</span>
             {chain.map(f => (
               <span key={f.id} className="flex items-center gap-1.5">
@@ -393,11 +398,28 @@ export default function FolderConfigModal({
                 ? i18nT('components.folderConfigModal.new_folder_leaf')
                 : folder?.name)}
             </span>
-          </div>
+          </div>)}
 
           {/* Name. The folder's identity mark is a palette color, applied to
            *  the swatch row below — there is no per-folder icon to preview,
            *  so the name input owns the full width. */}
+          {minimal ? (
+            <label htmlFor="folder-config-description" className="flex flex-col gap-1.5">
+              <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.project_description')}</span>
+              <textarea
+                id="folder-config-description"
+                data-testid="folder-config-description"
+                autoFocus
+                rows={5}
+                className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-[13px] text-text resize-y focus:outline-none focus:border-accent"
+                placeholder={i18nT('components.folderConfigModal.project_description_placeholder')}
+                value={description}
+                disabled={saving}
+                onChange={e => setDescription(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit() } }}
+              />
+            </label>
+          ) : (
           <label htmlFor="folder-config-name-input" className="flex flex-col gap-1.5">
             <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.folderConfigModal.name')}</span>
             <Input
@@ -412,6 +434,7 @@ export default function FolderConfigModal({
               onKeyDown={e => { if (e.key === 'Enter' && ime.claimEnter(e)) submit() }}
             />
           </label>
+          )}
 
           {minimal && (
             <div className="flex flex-col gap-1.5" data-testid="folder-config-project-type">

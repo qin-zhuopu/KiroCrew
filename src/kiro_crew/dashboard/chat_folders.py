@@ -3700,3 +3700,119 @@ async def api_chat_slot_mode(request: web.Request) -> web.Response:
         resources=name,
     )
     return web.json_response({"ok": True, "mode": slot.mode})
+
+
+# ── Project name from a description (AI Studio "New project") ─────────────────
+#: OpenAI-compatible chat endpoint used to turn a project description into a
+#: directory name. All three come from the environment; no default endpoint, so
+#: an unconfigured gateway answers 503 and makes no outbound call.
+SLUG_LLM_URL_ENV = "KIROCREW_SLUG_LLM_URL"
+SLUG_LLM_KEY_ENV = "KIROCREW_SLUG_LLM_KEY"
+SLUG_LLM_MODEL_ENV = "KIROCREW_SLUG_LLM_MODEL"
+_SLUG_DESC_MAX = 2000
+_SLUG_MAX = 40
+
+SLUG_PROMPT = """你是一个给软件项目起目录名（slug）的助手。根据【项目描述】起一个目录名。
+
+目录名规范（必须全部满足）：
+1. 只用小写英文字母 a-z、数字 0-9 和减号 -；第一个字符必须是小写字母。
+2. 长度 3 到 30 个字符；不以减号结尾，不出现连续两个减号。
+3. 用 1 到 4 个有意义的英文单词描述项目的业务内容，单词之间用减号连接，例如 member-points、asset-repair-tracker。
+   中文概念翻译成通用的英文单词，不用拼音；不用 project、app、system、demo、test 这类空泛词，除非描述里没有别的信息。
+4. 不能和【已有目录】里的任何一个重名；如果最合适的名字已被占用，换一个同样贴切的说法，不要简单加数字后缀。
+
+只输出目录名本身：一行，不要引号、解释、标点或任何其它文字。
+
+【已有目录】
+{existing}
+
+【项目描述】
+{description}
+"""
+
+
+def _existing_workspace_names() -> list[str]:
+    base = os.path.realpath(os.path.expanduser(FOLDER_WORKSPACE_ROOT))
+    try:
+        return sorted(e.name for e in os.scandir(base) if e.is_dir())
+    except OSError:
+        return []
+
+
+def clean_slug(raw: str, taken: set[str]) -> str | None:
+    """The first line of a model answer as a valid, free directory name, or None."""
+    line = (raw or "").strip().splitlines()[0] if (raw or "").strip() else ""
+    slug = re.sub(r"[^a-z0-9-]+", "-", line.strip().strip("`'\"").lower())
+    slug = re.sub(r"-{2,}", "-", slug).strip("-")[:_SLUG_MAX].rstrip("-")
+    if not FOLDER_DIR_NAME_RE.fullmatch(slug) or len(slug) < 3:
+        return None
+    if slug not in taken:
+        return slug
+    for i in range(2, 100):
+        cand = f"{slug[: _SLUG_MAX - 3]}-{i}"
+        if cand not in taken:
+            return cand
+    return None
+
+
+async def api_chat_folder_suggest_name(request: web.Request) -> web.Response:
+    """POST /api/chat/folders/suggest-name {description} -> {name}. Person only."""
+    rl_source, _rl_caller = _audit_origin(request)
+    if rl_source != "dashboard" or folder_principal(request.app["state"], request):
+        return web.json_response(
+            {"error": "only the dashboard owner may suggest a project name", "code": "forbidden"},
+            status=403,
+        )
+    url = os.environ.get(SLUG_LLM_URL_ENV, "").strip()
+    key = os.environ.get(SLUG_LLM_KEY_ENV, "").strip()
+    model = os.environ.get(SLUG_LLM_MODEL_ENV, "").strip()
+    if not (url and key and model):
+        return web.json_response(
+            {"error": "project naming is not configured", "code": "slug_llm_unconfigured"},
+            status=503,
+        )
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "invalid JSON", "code": "invalid_json"}, status=400)
+    desc = str(body.get("description") or "").strip() if isinstance(body, dict) else ""
+    if not desc:
+        return web.json_response(
+            {"error": "description required", "code": "description_required"}, status=400
+        )
+    existing = await asyncio.to_thread(_existing_workspace_names)
+    prompt = SLUG_PROMPT.format(
+        existing="\n".join(existing) or "（无）", description=desc[:_SLUG_DESC_MAX]
+    )
+    import aiohttp
+
+    try:
+        async with aiohttp.ClientSession(
+            trust_env=False, timeout=aiohttp.ClientTimeout(total=30)
+        ) as session:
+            async with session.post(
+                url,
+                headers={"Authorization": f"Bearer {key}"},
+                json={
+                    "model": model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.2,
+                },
+            ) as resp:
+                data = await resp.json(content_type=None)
+                if resp.status != 200:
+                    raise ValueError(f"HTTP {resp.status}")
+        answer = str(data["choices"][0]["message"]["content"])
+    except Exception as exc:
+        logger.warning("project name suggestion failed: %s", exc)
+        return web.json_response(
+            {"error": "could not get a project name; try again", "code": "slug_llm_failed"},
+            status=502,
+        )
+    slug = clean_slug(answer, set(existing))
+    if not slug:
+        return web.json_response(
+            {"error": "could not get a project name; try again", "code": "slug_llm_failed"},
+            status=502,
+        )
+    return web.json_response({"name": slug})

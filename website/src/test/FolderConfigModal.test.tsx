@@ -10,6 +10,7 @@ vi.mock('../api/client', () => ({
     recentProjects: vi.fn().mockResolvedValue({ dirs: [] }),
     favoriteProjects: vi.fn().mockResolvedValue({ dirs: [] }),
     browseDirs: vi.fn().mockResolvedValue({ path: '/', parent: '', dirs: [] }),
+    suggestProjectName: vi.fn(),
   },
 }))
 
@@ -1245,10 +1246,14 @@ describe('FolderConfigModal', () => {
       expect(screen.getByTestId('folder-config-project-type-switch-app')).toHaveAttribute('aria-checked', 'true')
       expect(screen.getByTestId('folder-config-project-type-switch-prototype').getAttribute('title')).toBeTruthy()
       fireEvent.click(screen.getByTestId('folder-config-project-type-switch-prototype'))
-      fireEvent.change(screen.getByTestId('folder-config-name'), { target: { value: 'demo' } })
+      const { api } = await import('../api/client')
+      const suggest = vi.spyOn(api, 'suggestProjectName').mockResolvedValue({ name: 'member-points' })
+      fireEvent.change(screen.getByTestId('folder-config-description'), { target: { value: '会员积分系统' } })
       fireEvent.click(screen.getByTestId('folder-config-submit'))
       await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+      expect(suggest).toHaveBeenCalledWith('会员积分系统')
       expect(onSubmit.mock.calls[0][0].projectType).toBe('prototype')
+      expect(onSubmit.mock.calls[0][0].name).toBe('member-points')
     })
 
     it('shows the project type read-only in Folder settings, never as a control', () => {
@@ -1258,15 +1263,16 @@ describe('FolderConfigModal', () => {
       expect(screen.queryByTestId('folder-config-project-type-switch')).toBeNull()
     })
 
-    it('create shows only the name field — the server makes the directory', () => {
+    it('create shows only the description — the name and directory come from it', () => {
       // rfc-folder-workspace-dir: a new folder's directory is created by the
       // server, so nothing that describes an existing one has a place here.
       // `availableTags: []` is the KNOWN-EMPTY vocabulary, the state that would
       // otherwise render the tag section's onboarding hint — asserting it away
       // only means something when the section has something to render.
       open({ nameOnly: true, availableTags: [] })
-      expect(screen.getByTestId('folder-config-name')).toBeTruthy()
-      expect(screen.getByTestId('folder-config-destination')).toBeTruthy()
+      expect(screen.getByTestId('folder-config-description')).toBeTruthy()
+      expect(screen.queryByTestId('folder-config-name')).toBeNull()
+      expect(screen.queryByTestId('folder-config-destination')).toBeNull()
       expect(screen.queryByTestId('folder-config-project-dir')).toBeNull()
       expect(screen.queryByTestId('folder-config-color-reset')).toBeNull()
       expect(screen.queryByTestId('folder-config-icon')).toBeNull()
