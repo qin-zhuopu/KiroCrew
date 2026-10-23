@@ -1,3 +1,4 @@
+import ProjectTypeSwitch, { projectTypeLabel, type ProjectType } from './ProjectTypeSwitch'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Zap, FolderOpen, ChevronRight, Check, Plus, X } from 'lucide-react'
 import Modal from './Modal'
@@ -19,6 +20,8 @@ export type FolderConfigField = 'name' | 'color' | 'icon' | 'projectDir' | 'defa
 
 export interface FolderConfigDraft {
   name: string
+  /** create only: the project type the folder's AI-DLC is set up with. */
+  projectType?: ProjectType
   /** Palette hex for the folder glyph tint; '' = default gray. */
   color: string
   /** Emoji icon replacing the default glyph; '' = default glyph. */
@@ -71,6 +74,8 @@ interface Props {
   /** create only: show just the name field; the server creates the folder's
    *  directory (rfc-folder-workspace-dir). Ignored when mode='edit'. */
   nameOnly?: boolean
+  /** create + nameOnly: the project type the switch starts on. */
+  defaultProjectType?: ProjectType
   /** Resolves on a persisted save; REJECTS on failure so the modal can stay
    *  open with the draft intact and surface the reason. */
   onSubmit: (draft: FolderConfigDraft) => Promise<void>
@@ -121,9 +126,10 @@ function sameDirs(a: string[], b: string[]): boolean {
  * spatial cue the inline input got for free from its own indentation.
  */
 export default function FolderConfigModal({
-  open, onClose, mode, parentId, folder, folders, installedAgents, globalDefaultAgent, availableTags, availableTagsFailed, onRetryTags, onSubmit, nameOnly,
+  open, onClose, mode, parentId, folder, folders, installedAgents, globalDefaultAgent, availableTags, availableTagsFailed, onRetryTags, onSubmit, nameOnly, defaultProjectType = 'prototype',
 }: Props) {
   const [draft, setDraft] = useState<FolderConfigDraft>(EMPTY)
+  const [projectType, setProjectType] = useState<ProjectType>(defaultProjectType)
   const [pickerOpen, setPickerOpen] = useState(false)
   // Which field the shared ProjectPicker is currently feeding: 'project'
   // REPLACES the scalar project_dir; 'steering' PUSHES the picked path into the
@@ -312,7 +318,7 @@ export default function FolderConfigModal({
     if (!sameDirs(draft.steeringDirs, seeded.steeringDirs)) edited.push('steeringDirs')
     setSaving(true); setSaveErr(''); setIconErr(false)
     try {
-      await onSubmit({ ...draft, name: trimmedName, touched: edited })
+      await onSubmit({ ...draft, name: trimmedName, touched: edited, ...(minimal ? { projectType } : {}) })
     } catch (e) {
       // Stay open, keep every field, and say why. An icon rejection is the one
       // failure with a field to point at: anchor it there, localized, instead
@@ -331,7 +337,7 @@ export default function FolderConfigModal({
     } finally {
       setSaving(false)
     }
-  }, [canSubmit, saving, draft, trimmedName, onSubmit])
+  }, [canSubmit, saving, draft, trimmedName, onSubmit, minimal, projectType])
 
 
   // The inline input this replaced held ONE field; the modal holds four, so an
@@ -406,6 +412,18 @@ export default function FolderConfigModal({
               onKeyDown={e => { if (e.key === 'Enter' && ime.claimEnter(e)) submit() }}
             />
           </label>
+
+          {minimal && (
+            <div className="flex flex-col gap-1.5" data-testid="folder-config-project-type">
+              <span className="text-[11.5px] font-semibold text-muted">{i18nT('components.projectType.label')}</span>
+              <ProjectTypeSwitch value={projectType} onChange={setProjectType} testId="folder-config-project-type-switch" disabled={saving} />
+            </div>
+          )}
+          {mode === 'edit' && projectTypeLabel(folder?.project_scope) && (
+            <div className="text-[12px] text-muted" data-testid="folder-config-project-type-readonly">
+              {i18nT('components.projectType.label')}: <span className="text-text">{projectTypeLabel(folder?.project_scope)}</span>
+            </div>
+          )}
 
           {/* Color — always visible, compact. Leading "no color" swatch
            *  doubles as the remove affordance, so there is no separate reset

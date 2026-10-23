@@ -171,9 +171,21 @@ def main() -> int:
         form_ok = tab.wait("!!document.querySelector('[data-testid=folder-config-name]')", 15)
         tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
         step("5a Studio 'New project' opens the folder form", bool(form_ok))
+        # Project type: the default switch drives the form's starting choice.
+        orig = tab.js("document.querySelector('[data-testid=studio-default-type-switch-app]')?.getAttribute('aria-checked')==='true'?'app':'prototype'")
+        tab.js("document.querySelector('[data-testid=studio-default-type-switch-app]').click(),1")
+        tab.wait("(async()=>(await (await fetch('/api/config/kirocrew')).json()).dashboard?.default_project_type==='app')()", 20)
+        tab.js("document.querySelector('[data-testid=studio-new-project]').click(),1")
+        tab.wait("!!document.querySelector('[data-testid=folder-config-project-type-switch-app]')", 15)
+        preset = tab.js("document.querySelector('[data-testid=folder-config-project-type-switch-app]').getAttribute('aria-checked')")
+        hint = tab.js("document.querySelector('[data-testid=folder-config-project-type-switch-app]').title.length")
+        tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
+        tab.js("document.querySelector('[data-testid=studio-default-type-switch-%s]').click(),1" % orig)
+        step("5b default project type presets the form; options explain themselves",
+             preset == "true" and (hint or 0) >= 40, f"preset={preset} hint_len={hint} restored={orig}")
         created = tab.js(
             "(async()=>{const r=await fetch('/api/chat/folders',{method:'POST',headers:{'Content-Type':'application/json'},"
-            "body:JSON.stringify({name:%s,create_workspace_dir:true})});return [r.status,await r.json()]})()"
+            "body:JSON.stringify({name:%s,create_workspace_dir:true,project_type:'prototype'})});return [r.status,await r.json()]})()"
             % json.dumps(folder)
         )
         status, body = created if isinstance(created, list) else (0, {})
@@ -187,6 +199,18 @@ def main() -> int:
             f"status={status} agent={body.get('default_agent')!r}",
         )
 
+        scope = subprocess.run(
+            ["docker", "exec", name, "sh", "-c", f"cd ~/workspaces/{folder} && aidlc config flags --show"],
+            capture_output=True, text=True,
+        ).stdout
+        tab.goto(f"{base}/")
+        tab.wait("!!document.querySelector('[data-testid=studio-project]')", 60)
+        label = tab.js(
+            "document.querySelector('[data-testid=studio-project][data-folder-id=%s] [data-testid=studio-project-type]')?.textContent"
+            % json.dumps(body.get("id", ""))
+        )
+        step("5c project type 'prototype' set up in AI-DLC and shown in the list",
+             "citizen-prototype [project]" in scope and label in ("原型", "Prototype"), f"label={label!r}")
         fid = body.get("id", "")
         if fid:
             # Open it from the Studio project list: no chat yet -> a new one in it.

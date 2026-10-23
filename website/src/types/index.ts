@@ -1511,6 +1511,9 @@ export interface ChatFolder {
    *  a row sorts as older than every stamped one. Read only through
    *  `folderComparator('created')`, which mirrors the Python reader. */
   created_at?: number
+  /** Computed by the server on every read, never stored: the AI-DLC scope in
+   *  `<project_dir>/aidlc.settings.json` (the project type). */
+  project_scope?: string | null
   /** Tag ids (from the tag vocabulary) copied onto every NEW chat filed into
    *  this folder. Absent = no tags, mirroring the optional `color`. */
   tags?: string[]

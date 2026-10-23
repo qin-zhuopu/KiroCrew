@@ -1240,6 +1240,24 @@ describe('FolderConfigModal', () => {
   })
 
   describe('nameOnly', () => {
+    it('starts the project type on the default and submits the one picked', async () => {
+      const { onSubmit } = open({ nameOnly: true, availableTags: [], defaultProjectType: 'app' })
+      expect(screen.getByTestId('folder-config-project-type-switch-app')).toHaveAttribute('aria-checked', 'true')
+      expect(screen.getByTestId('folder-config-project-type-switch-prototype').getAttribute('title')).toBeTruthy()
+      fireEvent.click(screen.getByTestId('folder-config-project-type-switch-prototype'))
+      fireEvent.change(screen.getByTestId('folder-config-name'), { target: { value: 'demo' } })
+      fireEvent.click(screen.getByTestId('folder-config-submit'))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+      expect(onSubmit.mock.calls[0][0].projectType).toBe('prototype')
+    })
+
+    it('shows the project type read-only in Folder settings, never as a control', () => {
+      const f = { id: 'f1', name: 'p', order: 0, project_dir: '/x', project_scope: 'citizen-full' } as ChatFolder
+      open({ mode: 'edit', folder: f, folders: [f] })
+      expect(screen.getByTestId('folder-config-project-type-readonly')).toHaveTextContent('App')
+      expect(screen.queryByTestId('folder-config-project-type-switch')).toBeNull()
+    })
+
     it('create shows only the name field — the server makes the directory', () => {
       // rfc-folder-workspace-dir: a new folder's directory is created by the
       // server, so nothing that describes an existing one has a place here.

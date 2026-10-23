@@ -3151,6 +3151,7 @@ _EDITABLE_CONFIG: dict[str, dict] = {
     # the kirocrew-dashboard MCP server reads back, so the two draw the tree in
     # the same order; the enum is the loader's own list, spelled once.
     "dashboard.folder_sort": {"type": "enum", "values": list(FOLDER_SORT_MODES)},
+    "dashboard.default_project_type": {"type": "enum", "values": ["prototype", "app"]},
     # Per-version snooze/skip verdict for the proactive update popup, written
     # as ONE atomic record: the three fields only mean anything together, so
     # per-field writes would open both a crash window (old verdict paired

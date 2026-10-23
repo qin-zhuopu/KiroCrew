@@ -250,7 +250,7 @@ def test_good_name_planned(name: str, _workspace_root) -> None:
 async def test_aidlc_init_runs_in_new_dir(_workspace_root, monkeypatch) -> None:
     calls: list[str] = []
 
-    async def _fake(path: str) -> bool:
+    async def _fake(path: str, scope: str = "") -> bool:
         calls.append(path)
         return True
 
@@ -291,7 +291,7 @@ async def test_aidlc_merges_existing_cli_json(tmp_path, monkeypatch) -> None:
     settings.mkdir(parents=True)
     (settings / "cli.json").write_text(json.dumps({"crew.key": 1, "chat.defaultAgent": "x"}))
 
-    async def _fake_run(_exe: str, path: str) -> bool:
+    async def _fake_run(_exe: str, path: str, *_a) -> bool:
         assert not (settings / "cli.json").exists()
         (settings / "cli.json").write_text(json.dumps({"chat.defaultAgent": "aidlc"}))
         return True
@@ -312,7 +312,7 @@ async def test_aidlc_failure_restores_cli_json(tmp_path, monkeypatch) -> None:
     settings.mkdir(parents=True)
     (settings / "cli.json").write_text('{"crew.key": 1}')
 
-    async def _fail(_exe: str, _path: str) -> bool:
+    async def _fail(_exe: str, _path: str, *_a) -> bool:
         return False
 
     monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/true")
@@ -323,7 +323,7 @@ async def test_aidlc_failure_restores_cli_json(tmp_path, monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_failed_aidlc_keeps_default_agent_empty(_workspace_root, monkeypatch) -> None:
-    async def _fail(_path: str) -> bool:
+    async def _fail(_path: str, _scope: str = "") -> bool:
         return False
 
     monkeypatch.setattr(chat_folders, "_init_folder_aidlc", _fail)
@@ -353,3 +353,42 @@ def test_aidlc_reply_language_pinned_once(tmp_path, monkeypatch) -> None:
     (other / "project.md").write_text("x", encoding="utf-8")
     chat_folders._pin_aidlc_reply_language(str(tmp_path / "o"))
     assert (other / "project.md").read_text(encoding="utf-8") == "x"
+
+
+@pytest.mark.asyncio
+async def test_project_type_runs_scope_step_and_is_validated(_workspace_root, monkeypatch) -> None:
+    runs: list[tuple] = []
+
+    async def _run(_exe: str, path: str, args=chat_folders.FOLDER_AIDLC_INIT_ARGV[1:]) -> bool:
+        runs.append(tuple(args))
+        return True
+
+    monkeypatch.setattr(chat_folders.shutil, "which", lambda _n: "/bin/true")
+    monkeypatch.setattr(chat_folders, "_run_folder_aidlc", _run)
+    state = _state(_ChatSlot("chat-1-100"))
+    async with TestClient(TestServer(_make_app(state))) as client:
+        bad = await client.post(
+            "/api/chat/folders",
+            json={"name": "x", "create_workspace_dir": True, "project_type": "poc"},
+            headers=HEADERS,
+        )
+        assert bad.status == 400 and (await bad.json())["code"] == "project_type_invalid"
+        ok = await client.post(
+            "/api/chat/folders",
+            json={"name": "x", "create_workspace_dir": True, "project_type": "app"},
+            headers=HEADERS,
+        )
+        assert ok.status == 201
+        assert "project_type" not in await ok.json()
+    assert runs[-1] == ("config", "flags", "--project", "--default-scope", "citizen-full", "--yes")
+
+
+def test_project_scope_is_read_live(tmp_path) -> None:
+    import json
+
+    assert chat_folders.read_project_scope(str(tmp_path)) is None
+    f = tmp_path / "aidlc.settings.json"
+    f.write_text(json.dumps({"flags": {"defaultScope": "citizen-prototype"}}))
+    assert chat_folders.read_project_scope(str(tmp_path)) == "citizen-prototype"
+    f.write_text(json.dumps({"flags": {"defaultScope": "citizen-full"}}))
+    assert chat_folders.read_project_scope(str(tmp_path)) == "citizen-full"

@@ -1,3 +1,4 @@
+import { useDefaultProjectType } from '../hooks/useDefaultProjectType'
 import { useState, useRef, useEffect, memo, useMemo, useCallback, useId } from 'react'
 import { LayoutGroup, AnimatePresence } from 'framer-motion'
 import { X, Tag as TagIcon } from 'lucide-react'
@@ -252,6 +253,7 @@ function ChatSidebar({
   // sidebar root, so — unlike the inline inputs it replaced — it needs no column
   // scope: a folder rendered in several board columns can only have one modal.
   // `parentId` is the fixed destination for 'create' ('' = top level).
+  const { defaultType: defaultProjectType } = useDefaultProjectType()
   const [folderModal, setFolderModal] = useState<
     { mode: 'create'; parentId: string } | { mode: 'edit'; folderId: string } | null
   >(null)
@@ -746,7 +748,7 @@ function ChatSidebar({
     columnMatches, columnPopoverImeLatch, columnPopoverRef, columnsError, columnsFailed, commitRecentAmount,
     conductorExpanded, conductorMatching, conductorRows, conductorView, connected, createChatInFolder,
     createChatMutation, createEphemeralChatMutation, createFolderMutation, createRemoteChatMutation,
-    creatingSlot, crewEnable, crewPreview, cycleLane, defaultAgent, deleteColumnWithConfirm,
+    creatingSlot, crewEnable, crewPreview, cycleLane, defaultAgent, defaultProjectType, deleteColumnWithConfirm,
     deleteFolderWithConfirm, deleteHistorySessionWithConfirm, derivedHintCol, disarmHold, dispatch,
     dndSensors, dropSlotMutation, editingId, editName, editScope, filterCounts, filterHiddenFolders,
     filterSortOpen, filtersPaused, flatLaneActive, flatSlots, flatView, folderActionError, folderCleanupOpen, folderOfflineNotice,

@@ -4126,6 +4126,14 @@ class DashboardConfig:
             "calibrate explanation depth. Empty = unspecified.",
         ),
     )
+    default_project_type: str = field(
+        default="prototype",
+        metadata=_meta(
+            "Default Project Type",
+            "Project type the AI Studio New project form preselects: 'prototype' "
+            "(AI-DLC scope citizen-prototype) or 'app' (citizen-full). Local fork.",
+        ),
+    )
     tips_enabled: bool = field(
         default=True,
         metadata=_meta(

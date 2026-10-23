@@ -258,6 +258,9 @@ PREEXEC_EXEMPT: frozenset[str] = frozenset(
 BENIGN_SPAWNS: frozenset[str] = frozenset(
     {
         "acp/runtime_process_tree.py::_get_rss_mb",
+        # Fixed `aidlc config` argv (scope from a two-entry server map) in the
+        # person's own new folder dir; person-only, before any agent runs there.
+        "dashboard/chat_folders.py::_run_folder_aidlc",
         # The spawn primitive for three fixed-argv kiro-cli one-shots
         # (`chat --list-models`, `whoami`, the `/usage` scrape). Every caller has
         # already wrapped the argv with sandbox.wrap_argv and cgroup_scope_argv

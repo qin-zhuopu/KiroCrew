@@ -3857,6 +3857,11 @@ def _build_dashboard_config(_degraded: set[str], dashboard_data: dict) -> Dashbo
         user_role=str(section.get("user_role")),
         user_role_other=str(section.get("user_role_other")),
         user_technical_level=str(section.get("user_technical_level")),
+        default_project_type=(
+            str(section.get("default_project_type"))
+            if section.get("default_project_type") in ("prototype", "app")
+            else "prototype"
+        ),
         tips_enabled=bool(section.get("tips_enabled")),
         feature_videos_enabled=section.read("feature_videos_enabled", _safe_bool),
         feature_videos_cache_max_mb=section.read(

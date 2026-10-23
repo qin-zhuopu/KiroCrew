@@ -47,6 +47,10 @@ export interface ChatSidebarProps {
   history: HistoryItem[]
   historyHasMore: boolean
   defaultAgent: string
+  /** The default project type (`prototype` | `app` | ''), read live from the
+   *  dashboard config, used to seed a new folder's create modal
+   *  (rfc project-type picks the aidlc scope). */
+  defaultProjectType: string
   installedAgents: AgentInfo[]
   /** What row and history labels are TINTED from (agent colour, inherited
    *  session colour). The host passes the last loaded roster so a session

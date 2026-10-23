@@ -12,6 +12,8 @@ import { PageHeader, Btn, EmptyState } from '../components/ui'
 import Clickable from '../components/Clickable'
 import ErrorNotice from '../components/ErrorNotice'
 import FolderConfigModal from '../components/FolderConfigModal'
+import ProjectTypeSwitch, { projectTypeLabel, type ProjectType } from '../components/ProjectTypeSwitch'
+import { useDefaultProjectType } from '../hooks/useDefaultProjectType'
 import type { ChatFolder, ChatSlot } from '../types'
 import { i18nT } from '../i18n/t'
 
@@ -39,6 +41,7 @@ export default function StudioPage() {
   const [creating, setCreating] = useState(false)
   const [opening, setOpening] = useState('')
   const [error, setError] = useState('')
+  const { defaultType, setDefaultType } = useDefaultProjectType()
 
   const { data, error: loadError } = useQuery<ChatFolder[]>({
     queryKey: ['chat-folders'],
@@ -78,9 +81,15 @@ export default function StudioPage() {
       <PageHeader
         title={i18nT('pages.studioPage.title')}
         actions={
+          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-2 text-[12px] text-muted" data-testid="studio-default-type">
+            {i18nT('components.projectType.default_label')}
+            <ProjectTypeSwitch value={defaultType} onChange={(v: ProjectType) => setDefaultType(v)} testId="studio-default-type-switch" />
+          </span>
           <Btn primary data-testid="studio-new-project" onClick={() => setCreating(true)}>
             <Plus size={14} className="lucide-inline" /> {i18nT('pages.studioPage.new_project')}
           </Btn>
+          </span>
         }
       />
       <ErrorNotice message={error || (loadError ? errMessage(loadError) : '')} askAgent />
@@ -101,6 +110,11 @@ export default function StudioPage() {
                   <span className="block truncate font-medium text-text">{folder.name}</span>
                   <span className="block truncate text-[11.5px] text-muted">{folder.project_dir || ''}</span>
                 </span>
+                {projectTypeLabel(folder.project_scope) && (
+                  <span data-testid="studio-project-type" className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted">
+                    {projectTypeLabel(folder.project_scope)}
+                  </span>
+                )}
                 <span className="shrink-0 text-[11.5px] text-muted">
                   {opening === folder.id
                     ? i18nT('pages.studioPage.opening')
@@ -121,9 +135,10 @@ export default function StudioPage() {
           installedAgents={[]}
           onRetryTags={() => {}}
           nameOnly
+          defaultProjectType={defaultType}
           onClose={() => setCreating(false)}
           onSubmit={async draft => {
-            await api.createChatFolder(draft.name.trim(), undefined, { create_workspace_dir: true })
+            await api.createChatFolder(draft.name.trim(), undefined, { create_workspace_dir: true, project_type: draft.projectType })
             await queryClient.invalidateQueries({ queryKey: ['chat-folders'] })
             setCreating(false)
           }}

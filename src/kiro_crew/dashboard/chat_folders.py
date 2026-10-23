@@ -372,7 +372,15 @@ def _folder_history_counts(state: DashboardState) -> dict[str, int]:
 def _folders_with_history_counts(state: DashboardState) -> list[dict]:
     """Folders enriched with a computed, non-persisted `history_count` field."""
     counts = _folder_history_counts(state)
-    return [{**f, "history_count": counts.get(f["id"], 0)} for f in state._folders]
+    return [
+        {
+            **f,
+            "history_count": counts.get(f["id"], 0),
+            # Computed, never persisted: the project's own AI-DLC scope.
+            "project_scope": read_project_scope(str(f.get("project_dir") or "")),
+        }
+        for f in state._folders
+    ]
 
 
 def chat_folder_subtree_ids(state: DashboardState, folder_id: str) -> frozenset[str]:
@@ -1221,13 +1229,35 @@ def _plan_folder_workspace_dir(name: str) -> str:
 #: new project starts AI-DLC-ready. ``--harness kiro-ide`` matches the
 #: ``agent.acp_backend`` = ``kas`` (``kiro-cli acp --agent-engine v3``); the v2
 #: ``kiro`` backend would be ``kiro``. Skipped when ``aidlc`` is not installed.
+#: Project type -> AI-DLC scope (the only two the AI Studio offers).
+PROJECT_TYPE_SCOPES = {"prototype": "citizen-prototype", "app": "citizen-full"}
+
+
+def read_project_scope(project_dir: str) -> str | None:
+    """The AI-DLC scope recorded in ``<project_dir>/aidlc.settings.json``, read live.
+
+    Never stored on the folder record: the project's own AI-DLC settings are the
+    one source, so a scope changed by any other means shows up on the next read.
+    """
+    if not project_dir:
+        return None
+    try:
+        with open(os.path.join(project_dir, "aidlc.settings.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    flags = data.get("flags") if isinstance(data, dict) else None
+    scope = flags.get("defaultScope") if isinstance(flags, dict) else None
+    return scope if isinstance(scope, str) and scope else None
+
+
 FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro-ide", "--yes")
 _FOLDER_AIDLC_INIT_TIMEOUT_S = 60.0
 #: The agent ``aidlc config`` installs into the checkout.
 FOLDER_AIDLC_AGENT = "aidlc"
 
 
-async def _init_folder_aidlc(path: str) -> bool:
+async def _init_folder_aidlc(path: str, scope: str = "") -> bool:
     """Best-effort ``aidlc config`` in ``path``; never fails the folder create.
 
     A reused directory may already hold the ``.kiro/settings/cli.json`` Crew
@@ -1242,6 +1272,11 @@ async def _init_folder_aidlc(path: str) -> bool:
     cli_json = os.path.join(path, ".kiro", "settings", "cli.json")
     prior = await asyncio.to_thread(_take_aside_cli_json, cli_json)
     ok = await _run_folder_aidlc(exe, path)
+    if ok and scope:
+        # `aidlc config` takes no scope; it is recorded by a second step.
+        ok = await _run_folder_aidlc(
+            exe, path, ("config", "flags", "--project", "--default-scope", scope, "--yes")
+        )
     await asyncio.to_thread(_merge_back_cli_json, cli_json, prior, ok)
     if ok:
         await asyncio.to_thread(_pin_aidlc_reply_language, path)
@@ -1318,11 +1353,13 @@ def _merge_back_cli_json(cli_json: str, prior: dict[str, Any] | None, ok: bool) 
         logger.warning("could not merge %s back after aidlc", cli_json, exc_info=True)
 
 
-async def _run_folder_aidlc(exe: str, path: str) -> bool:
+async def _run_folder_aidlc(
+    exe: str, path: str, args: tuple[str, ...] = FOLDER_AIDLC_INIT_ARGV[1:]
+) -> bool:
     try:
         proc = await asyncio.create_subprocess_exec(
             exe,
-            *FOLDER_AIDLC_INIT_ARGV[1:],
+            *args,
             cwd=path,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
@@ -1735,6 +1772,12 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
             status=400,
         )
     project_dir_in = str(body.get("project_dir") or "")
+    raw_type = body.get("project_type")
+    if raw_type is not None and raw_type not in PROJECT_TYPE_SCOPES:
+        return web.json_response(
+            {"error": "project_type must be 'prototype' or 'app'", "code": "project_type_invalid"},
+            status=400,
+        )
     made_dir = ""  # set only when THIS request created the directory
     if raw_flag:
         if project_dir_in.strip():
@@ -1785,7 +1828,16 @@ async def api_chat_folder_create(request: web.Request) -> web.Response:
         # Before the record: a folder AI-DLC set up defaults to its ``aidlc``
         # agent (unless the caller named one), so a chat started in it runs
         # the workflow instead of the generic agent.
-        if await _init_folder_aidlc(planned):
+        if raw_type is None:
+            from kiro_crew.config import KiroCrewConfig
+
+            raw_type = getattr(
+                (await asyncio.to_thread(KiroCrewConfig.load)).dashboard,
+                "default_project_type",
+                "prototype",
+            )
+        scope = PROJECT_TYPE_SCOPES.get(str(raw_type), PROJECT_TYPE_SCOPES["prototype"])
+        if await _init_folder_aidlc(planned, scope):
             made_dir = ""  # now holds AI-DLC's files; never roll it back
             if not str(body.get("default_agent") or "").strip():
                 body["default_agent"] = FOLDER_AIDLC_AGENT

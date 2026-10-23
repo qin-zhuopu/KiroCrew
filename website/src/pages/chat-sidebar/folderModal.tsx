@@ -8,7 +8,7 @@ import type { FolderModalTarget, SidebarScope } from './scope'
 
 /** The modal for the folder the sidebar targets. */
 export function renderFolderModal(shell: SidebarScope, folderModal: FolderModalTarget): React.ReactNode {
-  const { createFolderMutation, defaultAgent, flatView, folders, installedAgents, refetchTags, setFlatView,
+  const { createFolderMutation, defaultAgent, defaultProjectType, flatView, folders, installedAgents, refetchTags, setFlatView,
     setFolderModal, tagsData, tagsQueryFailed, updateFolderMutation } = shell
   return (
         <FolderConfigModal
@@ -23,6 +23,7 @@ export function renderFolderModal(shell: SidebarScope, folderModal: FolderModalT
           availableTagsFailed={tagsQueryFailed}
           onRetryTags={() => { void refetchTags() }}
           nameOnly={folderModal.mode === 'create'}
+          defaultProjectType={defaultProjectType}
           onClose={() => setFolderModal(null)}
           onSubmit={async draft => {
             // AWAIT the mutation and only close on success. The backend rejects a
@@ -41,6 +42,7 @@ export function renderFolderModal(shell: SidebarScope, folderModal: FolderModalT
                 tags: draft.tags,
                 steeringDirs: draft.steeringDirs,
                 createWorkspaceDir: true,
+                projectType: draft.projectType,
               })
               // Creating a folder while flat view is on would otherwise appear
               // to do nothing (flat rendering skips folder blocks in both the

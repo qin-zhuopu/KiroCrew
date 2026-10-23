@@ -4341,6 +4341,14 @@
       "config_unavailable": "Could not read the dashboard settings",
       "config_unavailable_detail": "Reload the page to try again, or ask the agent to look into it.",
       "load_failed": "Part of the dashboard could not load. Reload the page to try again."
+    },
+    "projectType": {
+      "label": "Project type",
+      "prototype": "Prototype",
+      "app": "App",
+      "default_label": "Default project type",
+      "prototype_hint": "For business users. Starting from one idea, the AI asks step by step what you need and produces an HTML prototype you can click through in the browser, to demo and confirm the idea. No production code and nothing goes live. Good for testing an idea and agreeing on requirements with colleagues.",
+      "app_hint": "Runs every prototype step, then keeps going until it is a real, usable app: it generates the code, builds and tests it, then deploys it. It takes longer and has more steps. Good when the requirements are fairly clear and you want an internal tool people can use for the long run."
     }
   },
   "hooks": {
