@@ -451,15 +451,33 @@ the Jereh intranet instead of public sources, and each input is a
 | `PIP_TRUSTED_HOST` | `nexus.jereh.cn` | Trusted host for pip |
 | `APT_MIRROR` | `mirrors.aliyun.com` | apt mirror substituted for `deb.debian.org` in the Debian sources |
 
-It also copies the kiro-cli binaries from `dist/kirocli-bin/` instead of
-downloading them from AWS (the container cannot complete the AWS TLS handshake
-through the intranet proxy). Stage a host-installed kiro-cli there first.
+It also copies kiro-cli, Node.js and aidlc from a local cache in `dist/`
+instead of downloading them during the build, and installs jereh-cli (`jc`)
+from the Nexus npm group. The locked versions live in `docker/versions.env`
+and are repeated as build args in the Dockerfile; each install step fails the
+build when the cached file is a different version.
+
+| Tool | Locked in | Cached by `cache-build-deps.sh` from |
+|------|-----------|--------------------------------------|
+| kiro-cli | `KIRO_CLI_VERSION` | AWS release manifest (through the proxy), sha256-checked → `dist/kirocli-bin/` |
+| Node.js | `NODE_VERSION` | aliyun `nodejs-release` mirror, sha256-checked → `dist/node-cache/` |
+| aidlc | `AIDLC_VERSION` | intranet MinIO, sha256-checked → `dist/aidlc-cache/` |
+| jereh-cli | `JEREH_CLI_VERSION` | not cached; installed from `NPM_REGISTRY` (Nexus) at build time |
 
 ```
 make wheel                                   # builds dist/kirocrew-*.whl
-# stage kiro-cli: dist/kirocli-bin/{kiro-cli,kiro-cli-chat,kiro-cli-term,version}
+docker/cache-build-deps.sh                   # fills dist/ with the locked versions
 DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev -t kirocrew:dev .
 ```
+
+To move to a new upstream release, change the version in
+`docker/versions.env`, run `docker/cache-build-deps.sh` (it refuses a kiro-cli
+pin that is not the current AWS release), check the result, then update the
+matching `ARG` in `docker/Dockerfile.localdev` and rebuild. aidlc goes to
+`/opt/aidlc` and the other tools to `/usr/local`, outside the
+`/home/kirocrew` volume, so an existing volume never hides them. `jc env set`
+stores its values under `~/.jereh-cli` in the volume, so they survive a
+container restart.
 
 Override any mirror, e.g. once Nexus gains a Debian apt proxy, or to fall back
 to public sources:
