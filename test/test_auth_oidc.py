@@ -207,3 +207,18 @@ async def test_finish_redirects_only_same_origin() -> None:
         assert r.headers["Location"] == "/"
         r = await client.get(auth_oidc.FINISH_PATH + "?return=%2Fchat", allow_redirects=False)
         assert r.headers["Location"] == "/chat"
+
+
+@pytest.mark.asyncio
+async def test_status_reports_auto_redirect(oidc_env, monkeypatch) -> None:
+    async with TestClient(TestServer(_app())) as client:
+        st = await (await client.get(auth_oidc.STATUS_PATH, headers=HOST)).json()
+        assert st["auto_redirect"] is True
+        monkeypatch.setenv(auth_oidc.AUTO_REDIRECT_ENV, "0")
+        st = await (await client.get(auth_oidc.STATUS_PATH, headers=HOST)).json()
+        assert st["auto_redirect"] is False and st["available"] is True
+
+
+def test_login_url_for_keeps_only_same_origin() -> None:
+    assert auth_oidc.login_url_for("/chat?x=1") == auth_oidc.LOGIN_PATH + "?return=%2Fchat%3Fx%3D1"
+    assert auth_oidc.login_url_for("//evil") == auth_oidc.LOGIN_PATH + "?return=%2F"

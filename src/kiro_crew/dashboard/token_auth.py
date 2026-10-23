@@ -3912,6 +3912,16 @@ def _deny(request: web.Request, reason: str, code: str = "") -> web.Response:
         return web.json_response(
             {"error": reason, "code": code or "forbidden"}, status=403, headers=headers
         )
+    if request.method == "GET":
+        try:
+            from kiro_crew.dashboard.handlers import auth_oidc
+
+            if auth_oidc.oidc_auto_redirect(request):
+                # A page load with no session goes straight to IAM instead of
+                # the paste-a-link page (KIROCREW_OIDC_AUTO_REDIRECT=0 opts out).
+                return web.HTTPFound(auth_oidc.login_url_for(request.path_qs))
+        except Exception:
+            logger.warning("OIDC auto-redirect unavailable", exc_info=True)
     return web.Response(
         text=_403_HTML.format(reason=reason, oidc=_oidc_button(request)),
         status=403,

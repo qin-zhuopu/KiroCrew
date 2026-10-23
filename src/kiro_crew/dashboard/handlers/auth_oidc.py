@@ -295,6 +295,21 @@ def oidc_login_available(request: web.Request) -> bool:
     return settings_from_env().enabled and bool(resolve_owner(request))
 
 
+#: ``0`` keeps the sign-in page / banner on screen; anything else (the default)
+#: sends a browser with no session straight to IAM when IAM sign-in is usable.
+AUTO_REDIRECT_ENV = "KIROCREW_OIDC_AUTO_REDIRECT"
+
+
+def oidc_auto_redirect(request: web.Request) -> bool:
+    if os.environ.get(AUTO_REDIRECT_ENV, "").strip() == "0":
+        return False
+    return oidc_login_available(request)
+
+
+def login_url_for(return_path: str) -> str:
+    return f"{LOGIN_PATH}?return={urllib.parse.quote(safe_return_path(return_path), safe='')}"
+
+
 def _audit(request: web.Request, outcome: str, error: str = "") -> None:
     try:
         from kiro_crew.sel import sel
@@ -411,7 +426,13 @@ async def api_oidc_callback(request: web.Request) -> web.StreamResponse:
 
 async def api_oidc_status(request: web.Request) -> web.Response:
     """Whether the sign-in banner should offer IAM sign-in (no secrets, no owner id)."""
-    return web.json_response({"available": oidc_login_available(request), "login_path": LOGIN_PATH})
+    return web.json_response(
+        {
+            "available": oidc_login_available(request),
+            "auto_redirect": oidc_auto_redirect(request),
+            "login_path": LOGIN_PATH,
+        }
+    )
 
 
 async def api_oidc_finish(request: web.Request) -> web.StreamResponse:

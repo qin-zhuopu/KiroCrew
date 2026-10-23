@@ -504,11 +504,24 @@ async function appendIamSignIn(el: HTMLElement): Promise<void> {
   try {
     const r = await fetch('/api/auth/oidc/status', { credentials: 'include' })
     if (!r.ok) return
-    const body = (await r.json()) as { available?: unknown; login_path?: unknown } | null
+    const body = (await r.json()) as { available?: unknown; auto_redirect?: unknown; login_path?: unknown } | null
     if (body?.available !== true || typeof body.login_path !== 'string') return
+    const target = body.login_path + '?return=' + encodeURIComponent(location.pathname + location.search)
+    // Straight to IAM instead of showing this banner, unless the gateway was told
+    // not to (KIROCREW_OIDC_AUTO_REDIRECT=0). At most once a minute per tab, so a
+    // sign-in that keeps failing lands on the banner instead of looping.
+    if (body.auto_redirect === true) {
+      let last = 0
+      try { last = Number(sessionStorage.getItem('kc-iam-auto-redirect') || 0) } catch { /* ignore */ }
+      if (Date.now() - last > 60000) {
+        try { sessionStorage.setItem('kc-iam-auto-redirect', String(Date.now())) } catch { /* ignore */ }
+        location.assign(target)
+        return
+      }
+    }
     const a = document.createElement('a')
     a.setAttribute('data-testid', 'iam-sign-in')
-    a.href = body.login_path + '?return=' + encodeURIComponent(location.pathname + location.search)
+    a.href = target
     a.textContent = i18nT('api.client.sign_in_with_iam')
     a.style.cssText =
       'margin-left:12px;padding:4px 12px;border-radius:4px;background:#fff;color:#7f1d1d;' +

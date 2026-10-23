@@ -12,7 +12,8 @@ https://<prefix>-<id>.gb10.jereh-pe.cn and checks, in order:
   4. a plain chat answers
   5. new folder -> ~/workspaces/<name> exists with AI-DLC set up, default agent aidlc
   6. a chat in that folder runs the aidlc agent and its hooks answer
-  7. clean-up: the smoke folder record and directory are removed
+  7. clean-up: the chats it opened, then the folder record, then the directory
+     (a chat left pointing at a deleted directory shows "not found" to the user)
 
 Prints one PASS/FAIL line per step and exits non-zero when any step fails.
 Needs: docker, the container running, a Chrome with --remote-debugging-port.
@@ -29,6 +30,10 @@ import time
 import urllib.request
 
 import websocket  # websocket-client
+
+
+#: Completed assistant turns on screen: each one ends with its credits line.
+REPLIES = "((document.querySelector('main')?.innerText||'').match(/credits/g)||[]).length"
 
 
 def sh(*args: str) -> str:
@@ -118,8 +123,24 @@ def main() -> int:
         st = tab.js("(async()=>(await (await fetch('/api/auth/oidc/status')).json()).available)()")
         step("3 IAM sign-in offered", st is True)
 
-        tab.send_chat("Reply with exactly the word PONG and nothing else.")
-        ok = tab.wait("document.querySelector('main')?.innerText.includes('PONG')", 180)
+        def sid() -> str:
+            return str(tab.js("new URLSearchParams(location.search).get('sid')||''") or "")
+
+        # A chat of its own, so a reply can only be the answer to this prompt.
+        fresh = tab.js(
+            "(async()=>(await (await fetch('/api/chat/slots',{method:'POST',"
+            "headers:{'Content-Type':'application/json'},body:'{}'})).json()).key)()"
+        )
+        tab.goto(f"{base}/chat?sid={fresh}")
+        tab.wait("!!document.querySelector('textarea')", 60)
+        made_chats = [str(fresh or "")]
+        prompt = "Reply with exactly the word PONG and nothing else."
+        for _attempt in range(3):  # a fresh page can drop the first Enter while it mounts
+            time.sleep(3)
+            tab.send_chat(prompt)
+            if tab.wait("(document.querySelector('main')?.innerText||'').includes(%s)" % json.dumps(prompt), 15):
+                break
+        ok = tab.wait(REPLIES + " >= 1 && document.querySelector('main').innerText.includes('PONG')", 180)
         step("4 plain chat answers", ok)
 
         folder = f"smoke-{int(time.time())}"
@@ -149,19 +170,22 @@ def main() -> int:
                 30,
             )
             time.sleep(6)
+            made_chats.append(sid())
+            before = tab.js(REPLIES) or 0
             tab.send_chat("/aidlc --doctor")
-            answered = tab.wait(
-                "(()=>{const t=document.querySelector('main')?.innerText||'';"
-                "return /credits|积分/.test(t.split('/aidlc --doctor').pop()||'')})()",
-                240,
-            )
+            answered = tab.wait(f"{REPLIES} > {before}", 240)
             text = (tab.js("document.querySelector('main')?.innerText") or "")
             hooks_off = "not running AI-DLC's hooks" in text
             step("6 aidlc agent answers in the folder, hooks running", clicked and answered and not hooks_off,
                  "hooks-off message seen" if hooks_off else "")
+            gone = [
+                tab.js("(async()=>(await fetch('/api/chat/slots/'+%s,{method:'DELETE'})).status)()" % json.dumps(k))
+                for k in dict.fromkeys(made_chats)
+                if k
+            ]
             tab.js("(async()=>(await fetch('/api/chat/folders/'+%s,{method:'DELETE'})).status)()" % json.dumps(fid))
             subprocess.run(["docker", "exec", name, "rm", "-rf", f"/home/kirocrew/workspaces/{folder}"], check=False)
-            step("7 clean-up", True, folder)
+            step("7 clean-up", all(g == 200 for g in gone), f"{folder} chats={gone}")
     finally:
         tab.close()
     failed = [r for r in results if not r[1]]
