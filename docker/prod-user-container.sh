@@ -48,6 +48,9 @@ docker run -d --name "$NAME" --init --restart unless-stopped --network webproxy 
     --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" -v "$JC_DIR:/opt/jereh-cli:ro" "$IMAGE" >/dev/null
 docker exec -u root "$NAME" sh -c 'for n in jc jereh jereh-cli; do printf "#!/bin/sh\nexec node /opt/jereh-cli/jereh-cli.js \"\$@\"\n" > /usr/local/bin/$n; chmod 755 /usr/local/bin/$n; done'
 echo "installed jc (jereh-cli) from the host checkout"
+# The dashboard terminal starts a LOGIN shell, and /etc/profile resets PATH,
+# dropping the image's /opt/aidlc/bin: link aidlc where that PATH looks.
+docker exec -u root "$NAME" sh -c 'command -v aidlc >/dev/null && ln -sf "$(command -v aidlc)" /usr/local/bin/aidlc' || true
 
 if [ -d "$MODEL_DIR" ]; then
     docker exec "$NAME" mkdir -p /home/kirocrew/.semantic_search/models
