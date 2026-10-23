@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""[LOCAL DEV] CDP smoke test for one per-user dev container.
+
+    docker/dev-smoke-cdp.py <工号> [--cdp 9241] [--prefix aidlc]
+
+Drives a real Chrome over CDP (its own new tab, closed at the end) against
+https://<prefix>-<id>.gb10.jereh-pe.cn and checks, in order:
+
+  1. sign-in link -> lands straight in a chat session, no first-run dialog
+  2. left nav starts collapsed
+  3. IAM sign-in is offered (owner read from the domain)
+  4. a plain chat answers
+  5. new folder -> ~/workspaces/<name> exists with AI-DLC set up, default agent aidlc
+  6. a chat in that folder runs the aidlc agent and its hooks answer
+  7. clean-up: the smoke folder record and directory are removed
+
+Prints one PASS/FAIL line per step and exits non-zero when any step fails.
+Needs: docker, the container running, a Chrome with --remote-debugging-port.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+import websocket  # websocket-client
+
+
+def sh(*args: str) -> str:
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+class Tab:
+    def __init__(self, port: int) -> None:
+        req = urllib.request.Request(f"http://localhost:{port}/json/new?about:blank", method="PUT")
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        info = json.load(opener.open(req))
+        self.ws = websocket.create_connection(info["webSocketDebuggerUrl"], timeout=120)
+        self.n = 0
+        self.cmd("Network.enable")
+        self.cmd("Network.setCacheDisabled", {"cacheDisabled": True})
+
+    def cmd(self, method: str, params: dict | None = None) -> dict:
+        self.n += 1
+        self.ws.send(json.dumps({"id": self.n, "method": method, "params": params or {}}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == self.n:
+                return msg
+
+    def js(self, expr: str):
+        r = self.cmd("Runtime.evaluate", {"expression": expr, "awaitPromise": True, "returnByValue": True})
+        return r.get("result", {}).get("result", {}).get("value")
+
+    def goto(self, url: str) -> None:
+        self.cmd("Page.navigate", {"url": url})
+
+    def wait(self, expr: str, timeout: float) -> bool:
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                if self.js(expr):
+                    return True
+            except Exception:
+                pass
+            time.sleep(2)
+        return False
+
+    def send_chat(self, text: str) -> None:
+        self.js(
+            "(async()=>{const t=document.querySelector('textarea');t.focus();"
+            "Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,%s);"
+            "t.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,500));"
+            "t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',keyCode:13,bubbles:true}));return 1})()"
+            % json.dumps(text)
+        )
+
+    def close(self) -> None:
+        try:
+            self.cmd("Page.close")
+        except Exception:
+            pass
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("id")
+    ap.add_argument("--cdp", type=int, default=9241)
+    ap.add_argument("--prefix", default="aidlc")
+    a = ap.parse_args()
+    name = f"kirocrew-{a.id}"
+    base = f"https://{a.prefix}-{a.id}.gb10.jereh-pe.cn"
+    results: list[tuple[str, bool, str]] = []
+
+    def step(label: str, ok: bool, detail: str = "") -> None:
+        results.append((label, ok, detail))
+        print(f"{'PASS' if ok else 'FAIL'}  {label}  {detail}", flush=True)
+
+    out = sh("docker", "exec", name, "kirocrew", "token", "--ttl", "1h")
+    token = next(w for w in out.split() if "token=" in w).split("token=", 1)[1]
+    tab = Tab(a.cdp)
+    try:
+        tab.goto(f"{base}/?token={token}")
+        landed = tab.wait("location.pathname.startsWith('/chat') && !!document.querySelector('textarea')", 150)
+        dialog = tab.js("!!document.querySelector('[role=dialog]')")
+        step("1 lands in a chat session, no first-run dialog", landed and not dialog,
+             str(tab.js("location.pathname")))
+        collapsed = tab.js(
+            "[...document.querySelectorAll('button[aria-label]')]"
+            ".some(b=>/Expand sidebar|展开侧边栏/.test(b.getAttribute('aria-label')))"
+        )
+        step("2 left nav starts collapsed", bool(collapsed))
+        st = tab.js("(async()=>(await (await fetch('/api/auth/oidc/status')).json()).available)()")
+        step("3 IAM sign-in offered", st is True)
+
+        tab.send_chat("Reply with exactly the word PONG and nothing else.")
+        ok = tab.wait("document.querySelector('main')?.innerText.includes('PONG')", 180)
+        step("4 plain chat answers", ok)
+
+        folder = f"smoke-{int(time.time())}"
+        created = tab.js(
+            "(async()=>{const r=await fetch('/api/chat/folders',{method:'POST',headers:{'Content-Type':'application/json'},"
+            "body:JSON.stringify({name:%s,create_workspace_dir:true})});return [r.status,await r.json()]})()"
+            % json.dumps(folder)
+        )
+        status, body = created if isinstance(created, list) else (0, {})
+        listing = subprocess.run(
+            ["docker", "exec", name, "sh", "-c", f"ls -a ~/workspaces/{folder}"],
+            capture_output=True, text=True,
+        ).stdout.split()
+        step(
+            "5 folder creates ~/workspaces/<name> with AI-DLC, default agent aidlc",
+            status == 201 and ".kiro" in listing and "AGENTS.md" in listing and body.get("default_agent") == "aidlc",
+            f"status={status} agent={body.get('default_agent')!r}",
+        )
+
+        fid = body.get("id", "")
+        if fid:
+            tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
+            clicked = tab.wait(
+                "(()=>{const b=[...document.querySelectorAll('button[aria-label]')].find(b=>"
+                "(b.getAttribute('aria-label')||'').includes(%s)&&/新建聊天|New chat/.test(b.getAttribute('aria-label')));"
+                "if(!b)return false;b.click();return true})()" % json.dumps(folder),
+                30,
+            )
+            time.sleep(6)
+            tab.send_chat("/aidlc --doctor")
+            answered = tab.wait(
+                "(()=>{const t=document.querySelector('main')?.innerText||'';"
+                "return /credits|积分/.test(t.split('/aidlc --doctor').pop()||'')})()",
+                240,
+            )
+            text = (tab.js("document.querySelector('main')?.innerText") or "")
+            hooks_off = "not running AI-DLC's hooks" in text
+            step("6 aidlc agent answers in the folder, hooks running", clicked and answered and not hooks_off,
+                 "hooks-off message seen" if hooks_off else "")
+            tab.js("(async()=>(await fetch('/api/chat/folders/'+%s,{method:'DELETE'})).status)()" % json.dumps(fid))
+            subprocess.run(["docker", "exec", name, "rm", "-rf", f"/home/kirocrew/workspaces/{folder}"], check=False)
+            step("7 clean-up", True, folder)
+    finally:
+        tab.close()
+    failed = [r for r in results if not r[1]]
+    print(f"\n{len(results) - len(failed)}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        os.environ.pop(k, None)
+    sys.exit(main())

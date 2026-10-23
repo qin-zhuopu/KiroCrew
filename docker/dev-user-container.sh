@@ -22,6 +22,10 @@ ENV_FILE="$HOME/.kirocrew-docker-$ID.env"
 IMAGE="${KIROCREW_DEV_IMAGE:-kirocrew:dev-0.9.0}"
 NODE_DIR="${KIROCREW_DEV_NODE:-$HOME/.nvm/versions/node/v24.20.0}"
 MODEL_DIR="$HOME/.semantic_search/models/all-MiniLM-L6-v2"
+# jereh-cli (jc) DEV build: the host checkout, mounted read-only and run from
+# source. Its own state (~/.jereh-cli, which holds the host's credentials) is
+# NOT mounted: inside the container jc starts empty under the user's home.
+JC_DIR="${KIROCREW_DEV_JC:-$HOME/repo/jc/jereh-cli}"
 
 if docker inspect "$NAME" >/dev/null 2>&1; then
     echo "$NAME already exists; leaving it. https://$DOMAIN/"; exit 0
@@ -43,7 +47,7 @@ chmod 600 "$ENV_FILE"
 docker run -d --name "$NAME" --init --restart unless-stopped --network webproxy \
     --security-opt apparmor=unconfined --security-opt "seccomp=$R/docker/seccomp/kirocrew-seccomp.json" \
     --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" -v "$R:/workspace/KiroCrew" \
-    -v "$NODE_DIR:/opt/node:ro" --entrypoint /workspace/KiroCrew/docker/dev-container-start.sh \
+    -v "$NODE_DIR:/opt/node:ro" -v "$JC_DIR:/opt/jereh-cli:ro" --entrypoint /workspace/KiroCrew/docker/dev-container-start.sh \
     "$IMAGE" >/dev/null
 
 # kiro-cli's semantic search model: downloading it from inside is what timed out
@@ -55,6 +59,10 @@ if [ -d "$MODEL_DIR" ]; then
 fi
 # aidlc, into the user's home (persists on the volume).
 docker exec "$NAME" sh -c 'env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy sh -c "curl -fsSL https://minio-api.jereh.cn/base/citizen/aidlc/install.sh | sh"' >/dev/null
+# Machine-wide commands for every shell in the container (also the agent's):
+# aidlc from the user's install, jc/jereh/jereh-cli from the mounted dev source.
+docker exec -u root "$NAME" sh -c 'ln -sf /home/kirocrew/.local/bin/aidlc /usr/local/bin/aidlc
+for n in jc jereh jereh-cli; do printf "#!/bin/sh\nexec /opt/node/bin/node /opt/jereh-cli/jereh-cli.js \"\$@\"\n" > /usr/local/bin/$n; chmod 755 /usr/local/bin/$n; done'
 # nginx-proxy sometimes misses the container event; regenerate once.
 docker exec nginx-proxy docker-gen -notify "nginx -s reload" /app/nginx.tmpl /etc/nginx/conf.d/default.conf >/dev/null 2>&1 || true
 echo "started $NAME: https://$DOMAIN/"
