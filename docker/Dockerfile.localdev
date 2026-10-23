@@ -18,7 +18,7 @@
 # raw source tree. Building from source here would duplicate build-wheel.yml
 # and let the Docker bytes drift from the pip bytes for the same version.
 #   DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev .
-#       (requires dist/kirocrew-*.whl + dist/kirocli-bin/, and BuildKit — the
+#       (requires dist/kirocrew-*.whl + dist/kirocli-bin/<arch>/, and BuildKit — the
 #        default builder since Docker 23; on older engines prefix the env var)
 #   # override a mirror, e.g. once nexus has a Debian apt proxy:
 #   #   --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy>
@@ -151,14 +151,14 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO_URL}" \
 #   4. Record the resolved version at a fixed path for runtime audit
 #      (docker run --rm <image> cat /usr/local/share/kirocrew/kiro-cli-version).
 # [LOCAL DEV OVERRIDE] 不从 AWS 下 kiro-cli(容器内走代理 TLS 握手失败)——
-# 直接从构建上下文 dist/kirocli-bin/ 拷贝 docker/cache-build-deps.sh 缓存好的
+# 直接从构建上下文 dist/kirocli-bin/<架构>/ 拷贝 docker/cache-build-deps.sh 缓存好的
 # 二进制(该脚本按 sha256 校验)。版本不等于 KIRO_CLI_VERSION 则构建失败。
-COPY dist/kirocli-bin/kiro-cli dist/kirocli-bin/kiro-cli-chat dist/kirocli-bin/kiro-cli-term /usr/local/bin/
-COPY dist/kirocli-bin/version /usr/local/share/kirocrew/kiro-cli-version
+COPY dist/kirocli-bin/${TARGETARCH}/kiro-cli dist/kirocli-bin/${TARGETARCH}/kiro-cli-chat dist/kirocli-bin/${TARGETARCH}/kiro-cli-term /usr/local/bin/
+COPY dist/kirocli-bin/${TARGETARCH}/version /usr/local/share/kirocrew/kiro-cli-version
 RUN set -eux; \
     chmod +x /usr/local/bin/kiro-cli /usr/local/bin/kiro-cli-chat /usr/local/bin/kiro-cli-term; \
     CACHED="$(cat /usr/local/share/kirocrew/kiro-cli-version)"; \
-    [ "${CACHED}" = "${KIRO_CLI_VERSION}" ] || { echo "dist/kirocli-bin is ${CACHED}, Dockerfile pins ${KIRO_CLI_VERSION}; run docker/cache-build-deps.sh" >&2; exit 1; }; \
+    [ "${CACHED}" = "${KIRO_CLI_VERSION}" ] || { echo "dist/kirocli-bin/${TARGETARCH} is ${CACHED}, Dockerfile pins ${KIRO_CLI_VERSION}; run docker/cache-build-deps.sh" >&2; exit 1; }; \
     kiro-cli --version
 
 # Node.js — runtime for jereh-cli. Unpacked from the tarball the cache script
@@ -241,9 +241,24 @@ WORKDIR /home/kirocrew
 ENV AIDLC_BIN_DIR=/opt/aidlc/bin \
     AIDLC_INSTALL_ROOT=/opt/aidlc/share \
     PATH=/opt/aidlc/bin:${PATH}
+#
+# The published release has no linux-x64 binary, so on amd64 the cache holds
+# one built from the release's source commit, with its own .sha256 sidecar
+# instead of a line in the official checksums.txt. That sidecar is verified
+# here and its line appended to a scratch copy of checksums.txt so the
+# installer's own checksum step accepts it.
 RUN --mount=type=bind,source=dist/aidlc-cache,target=/tmp/aidlc-cache \
     set -eux; \
-    sh /tmp/aidlc-cache/install.sh --from /tmp/aidlc-cache --version "${AIDLC_VERSION}" --yes --quiet; \
+    case "${TARGETARCH}" in amd64) BIN=aidlc-linux-x64 ;; arm64) BIN=aidlc-linux-arm64 ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; esac; \
+    SRC=$(mktemp -d); cp -r /tmp/aidlc-cache/. "$SRC/"; \
+    if [ -f "$SRC/$BIN.sha256" ] && ! grep -q "  $BIN\$" "$SRC/checksums.txt"; then \
+        (cd "$SRC" && sha256sum -c "$BIN.sha256"); \
+        echo "aidlc: $BIN is a local build, not part of the published release"; \
+        cat "$SRC/$BIN.sha256" >> "$SRC/checksums.txt"; \
+    fi; \
+    sh "$SRC/install.sh" --from "$SRC" --version "${AIDLC_VERSION}" --yes --quiet; \
+    rm -rf "$SRC"; \
     aidlc --version
 
 # Container networking: published ports map to the bridge interface, so the

@@ -32,9 +32,9 @@
 |---|---|---|---|
 | Python 基础镜像 | `Dockerfile.base` 的 `PYTHON_IMAGE` | Harbor `base/python:3.12-slim-trixie` | 只在做基础层时 |
 | 系统软件包 | `docker/apt-packages.txt` | 阿里云 Debian 镜像 | 只在做基础层时，或者设了 `APT_UPDATE=1` |
-| kiro-cli | `docker/versions.env` 的 `KIRO_CLI_VERSION` | AWS（经代理），先缓存到 `dist/kirocli-bin/` | 不联网 |
+| kiro-cli | `docker/versions.env` 的 `KIRO_CLI_VERSION` | AWS（经代理），先缓存到 `dist/kirocli-bin/<架构>/` | 不联网 |
 | Node.js | `NODE_VERSION` | 阿里云 `nodejs-release`，先缓存到 `dist/node-cache/` | 不联网 |
-| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/` | 不联网 |
+| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/`。x64 版 MinIO 上没有，要自己编（见第十节） | 不联网 |
 | jereh-cli | `JEREH_CLI_VERSION` | 内网 Nexus 的 npm 源 | 连内网 Nexus |
 | Python 依赖包 | wheel 安装包里写的 | 内网 Nexus 的 `pypi-public` | 连内网 Nexus |
 | Kiro Crew 本身 | `dist/kirocrew-*.whl` | 本机 `make wheel` 打出来的 | 不联网 |
@@ -59,7 +59,7 @@ uname -m                            # aarch64 = arm64，x86_64 = amd64
 # 1. 打 Kiro Crew 的 wheel 安装包（会产出 dist/kirocrew-<版本>-py3-none-any.whl）
 env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy make wheel
 
-# 2. 把锁定版本的 kiro-cli、Node.js、aidlc 下载到 dist/
+# 2. 把锁定版本的 kiro-cli、Node.js、aidlc 下载到 dist/（默认是本机架构，另一种加 --arch）
 docker/cache-build-deps.sh
 
 # 3. 做基础层并推到 Harbor（下载很慢，要 5 到 15 分钟，放后台跑）
@@ -202,7 +202,12 @@ curl -s --noproxy '*' https://nexus.jereh.cn/repository/npm-public/@jereh%2fjere
 16. **想知道每一步花了多少时间**：用 `--progress=plain`，再给每一行加北京时间。
     日志里 `#N DONE 12.3s` 是这一步的用时，`CACHED` 表示这一步直接复用了上次的结果。
 17. **缓存脚本只认 AWS 上最新的 kiro-cli**，因为它是从"最新版清单"里读校验码的。想锁一个旧版本，
-    要先在 `dist/kirocli-bin/` 留着旧版本的文件，不要加 `--force`。
+    要先在 `dist/kirocli-bin/<架构>/` 留着旧版本的文件，不要加 `--force`。
+18. **不要在 arm64 机器上用模拟方式构建 x64 的基础层。** 模拟环境里 apt 的签名校验程序 `sqv` 会崩溃，
+    报 `No good signature`，直接运行 `sqv --version` 也会段错误。源本身没问题。x64 的基础层要在 x64 机器上构建。
+19. **命令里不要用 `pkill -f <词>` 去杀别的进程**：如果你这条命令里本身含有这个词，会把自己也杀掉。
+20. **记录退出码时，`echo "... $(date) rc=$?"` 拿到的是 `date` 的退出码**，不是前一条命令的。
+    要先 `rc=$?`，再打印。
 
 ## 六、运行容器
 
@@ -379,8 +384,54 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 ## 九、还没做的
 
 - Nexus 上没有 Debian 源。有了以后，`APT_MIRROR` 传 Nexus 的地址，系统软件包也能走内网。
-- 只做了 arm64 的镜像。amd64 要在 amd64 机器上跑一遍缓存脚本和构建，或者用 `--arch amd64` 缓存后交叉构建。
+- x64 镜像的做法写在第十节，还没有验证完。
 - IAM 的 JWT 还不在凭据名单里，用环境变量传进去不会被存进数据卷。
 - `dev-user-container.sh` 还在用旧镜像，还没换成本文的内网镜像。
 - 语义搜索模型还没做进镜像，每个新数据卷都要拷一次（见 6.5）。
 - jereh-cli 的版本要在 `versions.env` 和 `Dockerfile.localdev` 两处手动保持一致，写得不一样时不会报错。
+
+## 十、构建 x64（amd64）镜像
+
+本机是 arm64。x64 镜像在 x64 机器上构建：`ssh -p 22758 admin@localhost`（CentOS 7，Docker 20.10.8，已登录 Harbor）。
+
+这台 x64 机器能连 Harbor、Nexus、MinIO，**但连不上阿里云，也连不上那两个代理**。所以：
+
+1. **缓存在本机做**：`AIDLC_LOCAL_BINARY=<x64 版 aidlc> docker/cache-build-deps.sh --arch amd64`。
+   kiro-cli 存到 `dist/kirocli-bin/amd64/`，Node.js 存 `linux-x64` 的包。
+2. **aidlc 要自己编 x64 版**。MinIO 上每个 aidlc 版本只发布了 `linux-arm64` 和 `windows-x64`。
+   用这个版本 `version.json` 里 `sourceDigest` 指的那个提交来编：
+
+   ```bash
+   cd <aidlc-workflows 仓库>
+   git worktree add --detach /tmp/aidlc-x64 <sourceDigest>
+   ln -s "$PWD/node_modules" /tmp/aidlc-x64/node_modules
+   cd /tmp/aidlc-x64
+   env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+     BUN_CONFIG_REGISTRY=https://nexus.jereh.cn/repository/npm-public/ \
+     AIDLC_BUILD_VERSION=<aidlc 版本> bun scripts/build-binaries.ts --target bun-linux-x64
+   # 产物：build/binaries/linux-x64/aidlc
+   ```
+
+   - bun 交叉编译要先下载 x64 版的 bun 运行时（约 40 MB）。不设 `BUN_CONFIG_REGISTRY` 时会卡住不动，
+     10 分钟都没有输出；改从 Nexus 下载约 3 分钟，下好后会留在本机。
+   - 缓存脚本发现发布包里没有 `aidlc-linux-x64`，就会用 `AIDLC_LOCAL_BINARY` 给的文件，
+     另外写一个 `aidlc-linux-x64.sha256`。官方的 `checksums.txt` 不改。
+   - 构建时会先核对这个 `.sha256`，再把它追加到临时拷贝的 `checksums.txt` 里，安装脚本才认这个文件。
+     日志里会打印 `aidlc: aidlc-linux-x64 is a local build`。
+3. **把构建要用的文件打包传过去**：wheel、`dist/kirocli-bin/amd64`、x64 的 Node.js 包、`dist/aidlc-cache`、
+   两个 Dockerfile、`apt-packages.txt`、`entrypoint.sh`。不传 `.dockerignore`：只传构建要用的文件，
+   就不需要它；而且 Docker 20.10 不一定认 `<Dockerfile>.dockerignore`。
+4. **基础层**：通过 ssh 反向隧道借本机的网络装系统软件包。`Dockerfile.base` 的 `APT_PROXY` 参数只在这一步给 apt 设代理，
+   装完就删掉，镜像里不留：
+
+   ```bash
+   ssh -p 22758 -R 18888 admin@localhost "cd <目录> && DOCKER_BUILDKIT=1 docker build --network host \
+     -f docker/Dockerfile.base --build-arg APT_PROXY=socks5h://127.0.0.1:18888 \
+     -t harbor.jereh.cn/base/kirocrew-dev-base:3.12-trixie-amd64-<日期> ."
+   ```
+
+   `-R 18888` 不写目标地址时，会在远端开一个 SOCKS 代理，流量从本机出去。`--network host` 让构建能连到这个端口。
+5. **应用层**：在 x64 机器上用 `Dockerfile.localdev` 正常构建。`TARGETARCH` 自动是 `amd64`，
+   会选 amd64 的基础层、kiro-cli 和 Node.js。验证方法和第八节一样，再推到 Harbor。
+
+整套步骤写在 `/tmp/kc-x64-build.sh` 里（临时脚本，没有放进仓库），每一步都打北京时间。

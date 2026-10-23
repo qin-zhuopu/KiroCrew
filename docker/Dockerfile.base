@@ -13,12 +13,21 @@ FROM ${PYTHON_IMAGE}
 
 # apt mirror substituted for deb.debian.org (Nexus has no Debian proxy yet).
 ARG APT_MIRROR=mirrors.aliyun.com
+# Optional proxy for apt only, e.g. socks5h://127.0.0.1:18888 when the build
+# host cannot reach the mirror itself (build with --network host so the
+# address is the host's). Written for this step and removed again, so the
+# image keeps no proxy setting.
+ARG APT_PROXY=
 
 RUN --mount=type=bind,source=docker/apt-packages.txt,target=/tmp/apt-packages.txt \
     set -eux; \
     for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do \
         [ -f "$f" ] && sed -i "s|deb.debian.org|${APT_MIRROR}|g" "$f"; \
     done; \
+    if [ -n "${APT_PROXY}" ]; then \
+        printf 'Acquire::http::Proxy "%s";\nAcquire::https::Proxy "%s";\n' "${APT_PROXY}" "${APT_PROXY}" > /etc/apt/apt.conf.d/99build-proxy; \
+    fi; \
     apt-get update; \
     apt-get install -y --no-install-recommends $(grep -vE '^\s*(#|$)' /tmp/apt-packages.txt); \
+    rm -f /etc/apt/apt.conf.d/99build-proxy; \
     rm -rf /var/lib/apt/lists/*

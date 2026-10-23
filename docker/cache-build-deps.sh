@@ -5,9 +5,16 @@
 # Reads the locked versions from docker/versions.env, fetches each artifact
 # from its intranet/mirror source, verifies it, and lays it out under dist/:
 #
-#   dist/kirocli-bin/      kiro-cli, kiro-cli-chat, kiro-cli-term, version
-#   dist/node-cache/       node-v<ver>-linux-<arch>.tar.xz  (+ .sha256)
-#   dist/aidlc-cache/      offline aidlc release assets for THIS arch
+#   dist/kirocli-bin/<arch>/  kiro-cli, kiro-cli-chat, kiro-cli-term, version
+#   dist/node-cache/          node-v<ver>-linux-<arch>.tar.xz  (+ .sha256)
+#   dist/aidlc-cache/         offline aidlc release assets (binary per arch)
+#
+# <arch> is amd64 or arm64; cache both by running the script once per arch.
+#
+# The MinIO aidlc release has no linux-x64 binary. For amd64, build one from
+# the release's source commit (sourceDigest in version.json) and pass it as
+# AIDLC_LOCAL_BINARY=<path>. It is stored with its own .sha256 sidecar and
+# marked local; the official checksums.txt is left as published.
 #
 # jereh-cli is NOT cached as a file: the image installs it at build time from
 # the intranet Nexus npm group. This script only verifies the locked version
@@ -20,7 +27,7 @@
 #   docker/cache-build-deps.sh [--force] [--arch amd64|arm64]
 #
 # Network: this is the ONLY step that reaches the network. kiro-cli comes from
-# AWS through the proxy (set KIROCLI_PROXY, default aws-proxy.jereh.cn:1082);
+# AWS through the proxy (set KIROCLI_PROXY, default 172.24.0.5:3128);
 # everything else is intranet/domestic-mirror and MUST be fetched direct (the
 # proxy would break intranet hosts — see infra conventions). We strip proxy
 # env for the non-AWS fetches explicitly.
@@ -78,7 +85,7 @@ log() { printf '[cache] %s\n' "$*" >&2; }
 # kiro-cli  (AWS, via proxy, sha256-verified fail-closed)
 # ─────────────────────────────────────────────────────────────────────────
 cache_kirocli() {
-  local dir="$DIST/kirocli-bin"
+  local dir="$DIST/kirocli-bin/$ARCH"
   if [ "$FORCE" -eq 0 ] && [ -f "$dir/version" ] && [ "$(cat "$dir/version")" = "$KIRO_CLI_VERSION" ] \
       && [ -x "$dir/kiro-cli" ]; then
     log "kiro-cli $KIRO_CLI_VERSION already cached — skip (use --force to refetch)"
@@ -155,12 +162,12 @@ cache_aidlc() {
   local dir="$DIST/aidlc-cache"
   local rel="$AIDLC_BASE_URL/download/v${AIDLC_VERSION}"
   local runtime="aidlc-runtime-${AIDLC_VERSION}.tar.gz"
-  if [ "$FORCE" -eq 0 ] && [ -f "$dir/checksums.txt" ] && [ -f "$dir/$runtime" ] \
-      && [ -f "$dir/aidlc-linux-${NODE_ARCH}" ] && [ -f "$dir/install.sh" ]; then
-    if (cd "$dir" && grep "  $runtime\$" checksums.txt | sha256sum -c - >/dev/null 2>&1); then
-      log "aidlc $AIDLC_VERSION already cached — skip"
-      return 0
-    fi
+  local binary="aidlc-linux-${NODE_ARCH}"
+  if [ "$FORCE" -eq 0 ] && [ -z "${AIDLC_LOCAL_BINARY:-}" ] && [ -f "$dir/checksums.txt" ] \
+      && [ -f "$dir/$runtime" ] && [ -f "$dir/$binary" ] && [ -f "$dir/install.sh" ] \
+      && grep -q "\"version\": \"$AIDLC_VERSION\"" "$dir/version.json"; then
+    log "aidlc $AIDLC_VERSION ($NODE_ARCH) already cached — skip"
+    return 0
   fi
   log "fetching aidlc $AIDLC_VERSION offline bundle from $AIDLC_BASE_URL"
   mkdir -p "$dir"
@@ -171,12 +178,26 @@ cache_aidlc() {
   # The runtime tarball, the per-arch binary, and install.sh (offline --from
   # mode expects all three in one directory).
   dcurl -fsSL -m 180 "$rel/$runtime" -o "$dir/$runtime"
-  local binary="aidlc-linux-${NODE_ARCH}"
-  dcurl -fsSL -m 300 "$rel/$binary" -o "$dir/$binary"
   dcurl -fsSL -m 60 "$rel/install.sh" -o "$dir/install.sh"
-  (cd "$dir" && for a in "$runtime" "$binary" install.sh; do
+  (cd "$dir" && for a in "$runtime" install.sh; do
     grep "  $a\$" checksums.txt | sha256sum -c -
   done)
+  if grep -q "  $binary\$" "$dir/checksums.txt"; then
+    dcurl -fsSL -m 300 "$rel/$binary" -o "$dir/$binary"
+    (cd "$dir" && grep "  $binary\$" checksums.txt | sha256sum -c -)
+    rm -f "$dir/$binary.sha256"
+  elif [ -n "${AIDLC_LOCAL_BINARY:-}" ]; then
+    file "$AIDLC_LOCAL_BINARY" | grep -q "ELF 64-bit" || { echo "[cache] ERROR: $AIDLC_LOCAL_BINARY is not a Linux binary" >&2; return 1; }
+    cp "$AIDLC_LOCAL_BINARY" "$dir/$binary"
+    (cd "$dir" && sha256sum "$binary" > "$binary.sha256")
+    log "aidlc $binary is NOT in the published release; using the local build $AIDLC_LOCAL_BINARY"
+  else
+    echo "[cache] ERROR: the aidlc $AIDLC_VERSION release has no $binary." >&2
+    echo "[cache] Build it from the release source commit (sourceDigest in version.json):" >&2
+    echo "[cache]   AIDLC_BUILD_VERSION=$AIDLC_VERSION bun scripts/build-binaries.ts --target bun-linux-${NODE_ARCH}" >&2
+    echo "[cache] then re-run with AIDLC_LOCAL_BINARY=<path to the built aidlc>." >&2
+    return 1
+  fi
   log "aidlc $AIDLC_VERSION cached -> $dir"
 }
 
@@ -204,7 +225,7 @@ main() {
   verify_jereh_cli
   echo
   log "DONE. Cached under dist/ for arch=$ARCH:"
-  { cat "$DIST/kirocli-bin/version" 2>/dev/null | sed 's/^/  kiro-cli  /'; } || true
+  { cat "$DIST/kirocli-bin/$ARCH/version" 2>/dev/null | sed 's/^/  kiro-cli  /'; } || true
   ls -1 "$DIST/node-cache" 2>/dev/null | sed 's/^/  node      /' || true
   ls -1 "$DIST/aidlc-cache" 2>/dev/null | sed 's/^/  aidlc     /' || true
   log "jereh-cli $JEREH_CLI_VERSION will be installed from Nexus at build time."
