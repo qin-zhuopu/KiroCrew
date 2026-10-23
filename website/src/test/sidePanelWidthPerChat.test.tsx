@@ -92,7 +92,7 @@ function Harness({ slot, slotOwner, persistSlot, tabsSlot, expanded, fillWidth, 
       expanded={expanded}
       fillWidth={fillWidth}
       extraReserveW={extraReserveW}
-      defaultWidth={defaultWidth}
+      defaultWidth={defaultWidth ?? DEFAULT_W}
     />
   )
 }
@@ -761,5 +761,15 @@ describe('SidePanel size per chat', () => {
         expect(localStorage.getItem(heightKey(hostile))).toBe(String(DEFAULT_H + 40))
       })
     }
+  })
+})
+
+describe('defaultSidePanelWidth', () => {
+  it('is half the window, never under the panel minimum', async () => {
+    const { defaultSidePanelWidth, SIDE_PANEL_MIN_W } = await import('../pages/chat/SidePanel')
+    window.innerWidth = 1600
+    expect(defaultSidePanelWidth()).toBe(800)
+    window.innerWidth = 400
+    expect(defaultSidePanelWidth()).toBe(SIDE_PANEL_MIN_W)
   })
 })

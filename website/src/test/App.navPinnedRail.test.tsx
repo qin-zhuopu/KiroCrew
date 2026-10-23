@@ -137,7 +137,7 @@ function writePinnedAndNotify(ids: string[]) {
 }
 
 beforeEach(() => {
-  localStorage.clear()
+  localStorage.clear(); localStorage.setItem('mc-nav', '0') /* nav defaults collapsed; these tests start expanded */
 })
 
 describe('promoted sub-items on the nav rail', () => {

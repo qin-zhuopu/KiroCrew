@@ -977,7 +977,7 @@ export default function App() {
   const { branding, botName, avatar } = useShellBranding({ colorTheme, brandName, brandLogo, brandFavicon })
   useRumPageView()
   useNotificationSound()
-  const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem('mc-nav') === '1')
+  const [navCollapsed, setNavCollapsed] = useState(() => localStorage.getItem('mc-nav') !== '0') // collapsed unless the user expanded it
   const navCollapsedRef = useRef(navCollapsed)
   navCollapsedRef.current = navCollapsed
   // Preview expand mode from the Web Preview tab collapses the left nav

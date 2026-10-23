@@ -448,6 +448,13 @@ interface SidePanelProps {
  */
 /** Panel minimum width (also the resize handle's lower clamp). */
 export const SIDE_PANEL_MIN_W = 320
+
+/** Default (never-resized) panel width: half the window, never under the panel
+ *  minimum. A width the user drags to is stored and wins over this. */
+export function defaultSidePanelWidth(): number {
+  const vw = typeof window === 'undefined' ? 0 : window.innerWidth
+  return Math.max(SIDE_PANEL_MIN_W, Math.round(vw * 0.5))
+}
 /**
  * Worst-case static budget for the space left of the panel: the nav rail at
  * its EXPANDED width plus a working chat-pane minimum. Used only for the
@@ -519,7 +526,7 @@ export default function SidePanel({
   pins, pinsLoading, onJumpToPin, onUnpin,
   slotTitle, chatMode,
   expanded, fillWidth, canDockBottom = true,
-  leadingTabs, extraReserveW = 0, defaultWidth = 460, hiddenViews: hostHiddenViews, onActiveTabChange,
+  leadingTabs, extraReserveW = 0, defaultWidth = defaultSidePanelWidth(), hiddenViews: hostHiddenViews, onActiveTabChange,
 }: SidePanelProps) {
   const { tabs, activeId: storedActiveId, openView, openPanelTab, openTerminal, openFolder, setActive, closeTab, patchTab, setOrder, syncPinned } = tabsCtl
   const hiddenViews = hostHiddenViews

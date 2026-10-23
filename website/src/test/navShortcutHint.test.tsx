@@ -20,6 +20,9 @@
  * are on the NAV ROWS rather than on page content.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+// The nav defaults to collapsed; these tests were written against an expanded nav.
+beforeEach(() => { localStorage.setItem('mc-nav', '0') })
 import { screen, waitFor, act, renderHook } from '@testing-library/react'
 import { renderWithProviders } from './helpers'
 import App from '../App'
@@ -257,7 +260,8 @@ describe('nav shortcut hint — the global shortcuts toggle', () => {
 
 describe('App nav rail — rows declare and display their chord', () => {
   beforeEach(() => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0') // nav defaults collapsed; these tests start expanded
+    localStorage.setItem('mc-nav', '0')
     localStorage.removeItem(SHORTCUTS_ENABLED_KEY)
   })
 
@@ -337,7 +341,8 @@ describe('App topbar bell — the control Alt+N actually operates', () => {
   // /notifications is `hiddenFromNav`, so its chord has no rail row. The bell is
   // the control, and it resolves through the same route-keyed helper.
   beforeEach(() => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0') // nav defaults collapsed; these tests start expanded
+    localStorage.setItem('mc-nav', '0')
     localStorage.removeItem(SHORTCUTS_ENABLED_KEY)
   })
 

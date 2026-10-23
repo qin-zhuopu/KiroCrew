@@ -1,4 +1,7 @@
-import { afterAll, describe, it, expect, vi } from 'vitest'
+import { beforeEach, afterAll, describe, it, expect, vi } from 'vitest'
+
+// The nav defaults to collapsed; these tests were written against an expanded nav.
+beforeEach(() => { localStorage.setItem('mc-nav', '0') })
 import { readFileSync, readdirSync } from 'node:fs'
 import { MOBILE_BREAKPOINT } from '../hooks/useIsMobile'
 import { join } from 'node:path'
@@ -246,7 +249,7 @@ describe('App routing', () => {
   describe('first-run Privacy chapter', () => {
     const freshFirstRun = async () => {
       const { api } = await import('../api/client')
-      localStorage.clear()
+      localStorage.clear(); localStorage.setItem('mc-nav', '0') /* nav defaults collapsed; these tests start expanded */
       vi.mocked(api.updateThemeConfig).mockClear()
       vi.mocked(api.themeBoot).mockResolvedValue({
         mode: '',
@@ -800,7 +803,7 @@ describe('App routing', () => {
   })
 
   it('keeps the sub-agent bot and count in the expanded Sessions rail item', async () => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     const store = createTestStore()
 
     renderWithProviders(<App />, { route: '/chat', store })
@@ -829,7 +832,7 @@ describe('App routing', () => {
     // count width, and jsdom computes no layout so a geometry check would be
     // vacuous here), AND it must follow the chord in the same flex line, so the
     // fix is not "the chord is the thing pushed off the right edge instead".
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     localStorage.removeItem(SHORTCUTS_ENABLED_KEY)
     const store = createTestStore()
 
@@ -882,7 +885,7 @@ describe('App routing', () => {
     // at count 1. The count is already in the pill, so the title does not repeat
     // it — asserted below, or the grammar defect returns the moment someone
     // "helpfully" switches these back to ariaLabel.
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     const store = createTestStore()
 
     renderWithProviders(<App />, { route: '/chat', store })
@@ -960,22 +963,22 @@ describe('App routing', () => {
     // ...and the press still did its job: dismissing the label must not swallow
     // the toggle's own activation (the title flips once the list is expanded).
     expect(screen.getByTitle(/show fewer apps/i)).toBeInTheDocument()
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     localStorage.removeItem('mc-apps-expanded')
   })
 
   it('renders Kiro Crew branding', () => {
-    localStorage.removeItem('mc-nav') // expanded sidebar shows the brand text
+    localStorage.setItem('mc-nav', '0') // expanded sidebar shows the brand text
     renderWithProviders(<App />, { route: '/chat' })
     // Brand (logo + name) moved from the top bar into the sidebar menu row.
     // The wordmark renders as two colored segments ('Kiro ' + 'Crew').
     expect(screen.getAllByText('Crew').length).toBeGreaterThan(0)
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
   })
 
   it('uses installed theme branding in the left rail and browser favicon', async () => {
     const { api } = await import('../api/client')
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     localStorage.setItem('mc-color-theme', 'custom-pearce')
     vi.mocked(api.themes).mockResolvedValueOnce({
       themes: [{ slug: 'pearce', name: 'Pearce CRT', emoji: 'PC', source: 'installed' }],
@@ -1017,7 +1020,7 @@ describe('App routing', () => {
       document.getElementById('mc-theme-favicon')?.remove()
       document.documentElement.style.removeProperty('--theme-logo')
       localStorage.removeItem('mc-color-theme')
-      localStorage.removeItem('mc-nav')
+      localStorage.setItem('mc-nav', '0')
     }
   })
 
@@ -1290,7 +1293,7 @@ describe('App routing', () => {
   })
 
   it('resizes the sidebar and main body together with a quick shell transition', () => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     // Regression (PR #94): the width transition was gated on a 180ms pulse AND
     // the Activity panel being closed, so the sidebar snapped instead of
     // animating whenever Activity was open (or a slow frame ate the pulse).
@@ -1310,7 +1313,7 @@ describe('App routing', () => {
       gridTemplateColumns: '74px minmax(0,1fr) auto',
       transition: 'grid-template-columns 150ms cubic-bezier(0.2, 0, 0, 1)',
     })
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
   })
 
   // ── Shell entrance animation is one-shot ──────────────────────────────────
@@ -1377,7 +1380,7 @@ describe('App routing', () => {
   })
 
   it('hosts the collapse control in the nav menu row and hides the Main group heading', () => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     renderWithProviders(<App />, { route: '/chat' })
 
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
@@ -1394,11 +1397,11 @@ describe('App routing', () => {
     expect(within(nav).getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
     expect(within(nav).queryByRole('button', { name: 'Collapse sidebar' })).not.toBeInTheDocument()
     expect(localStorage.getItem('mc-nav')).toBe('1')
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
   })
 
   it('lets the brand toggle expand the rail while preview expand mode is active', () => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     renderWithProviders(<App />, { route: '/chat' })
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
 
@@ -1417,11 +1420,18 @@ describe('App routing', () => {
       window.dispatchEvent(new CustomEvent('kirocrew-preview-expand', { detail: { expanded: false } }))
     })
     expect(within(nav).getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
+    localStorage.setItem('mc-nav', '0')
+  })
+
+  it('starts with the nav collapsed when the user never chose', () => {
     localStorage.removeItem('mc-nav')
+    renderWithProviders(<App />, { route: '/chat' })
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(within(nav).getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
   })
 
   it('restores the pre-expand rail state when preview expand mode ends untouched', () => {
-    localStorage.removeItem('mc-nav') // start expanded
+    localStorage.setItem('mc-nav', '0') // start expanded
     renderWithProviders(<App />, { route: '/chat' })
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     expect(within(nav).getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
@@ -1436,11 +1446,11 @@ describe('App routing', () => {
     })
     expect(within(nav).getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
     // The auto-collapse is transient: it never writes the persisted preference.
-    expect(localStorage.getItem('mc-nav')).toBeNull()
+    expect(localStorage.getItem('mc-nav')).toBe('0')
   })
 
   it('hides the community row when the sidebar is collapsed', () => {
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
     renderWithProviders(<App />, { route: '/chat' })
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
     const contact = within(nav).getByText('Star us')
@@ -1450,7 +1460,7 @@ describe('App routing', () => {
     const wrapper = contact.closest('[class*="max-h-0"]')
     expect(wrapper).not.toBeNull()
     expect(wrapper).toHaveAttribute('inert')
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
   })
 
   it('keeps Request a Feature visible in the header actions cluster in both sidebar states', () => {
@@ -1467,7 +1477,7 @@ describe('App routing', () => {
     expect(within(nav).getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Request a Feature' })).toBeInTheDocument()
     expect(localStorage.getItem('mc-nav')).toBe('0')
-    localStorage.removeItem('mc-nav')
+    localStorage.setItem('mc-nav', '0')
   })
 
   it('keeps feature-request instructions hidden from the persisted user message', async () => {

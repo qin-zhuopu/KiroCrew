@@ -119,7 +119,7 @@ describe('focus mode — shared session state', () => {
 describe('focus mode — shell layout', () => {
   beforeEach(() => {
     __resetFocusMode()
-    localStorage.clear()
+    localStorage.clear(); localStorage.setItem('mc-nav', '0') /* nav defaults collapsed; these tests start expanded */
     setWindowWidth(1400)
   })
 
