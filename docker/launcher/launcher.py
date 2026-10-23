@@ -48,7 +48,7 @@ from kiro_crew.dashboard.handlers.auth_oidc import (  # noqa: E402
 )
 
 ORIGIN = os.environ.get("LAUNCHER_ORIGIN", "https://aicoding.gb10.jereh-pe.cn").rstrip("/")
-IMAGE = os.environ.get("LAUNCHER_IMAGE", "harbor.jereh.cn/base/kirocrew:v0.9.2")
+IMAGE = os.environ.get("LAUNCHER_IMAGE", "harbor.jereh.cn/base/kirocrew:v0.9.3")
 SCRIPT = REPO / "docker" / "prod-user-container.sh"
 SECRET = secrets.token_bytes(32)  # sessions end when the launcher restarts
 SESSION = "aicoding_sid"
