@@ -23,6 +23,14 @@ if [ ! -f "$DEFAULTS_MARK" ]; then
         kirocrew config set agent.sandbox_allow_unsandboxed_exec true
     fi
     kirocrew config set dashboard.tips_enabled false
+    # No anonymous usage heartbeat, and no first-run chapters (import setup,
+    # privacy, customize/look/about-you, Meet CrewMates): every one keeps its
+    # defaults, and the user lands straight in chat.
+    kirocrew config set telemetry.beacon_enabled false
+    kirocrew config set dashboard.privacy_acked true
+    kirocrew config set dashboard.import_onboarded true
+    kirocrew config set dashboard.onboarded true
+    kirocrew config set dashboard.crewmates_onboarded true
     kirocrew config set agent.dangerously_skip_permissions true
     kirocrew config set agent.acp_backend kas
     kirocrew config set agent.member_acp_backend kas
