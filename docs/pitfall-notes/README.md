@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261023-083000 每人一个开发容器的坑](20261023-083000-per-user-dev-containers.md) — 开发模式 service worker 导致页面加载失败、首启设置挤掉沙箱设置、共用 Vite 缓存、默认设置放哪、认工号、容器里的 aidlc/jc。
 - [20261022-180000 IAM 登录回来没写 cookie](20261022-180000-oidc-signin-cookie-not-set.md)
 - [20261022-171500 KAS 项目级助手与工作区 hooks](20261022-171500-kas-project-agent-and-workspace-hooks.md)
 - [20261022-090540-recover-dirty-worktree-stuck-in-merge](20261022-090540-recover-dirty-worktree-stuck-in-merge.md) — backing up a dirty, mid-merge, diverged working tree without `git stash`, then resetting to `origin/main`.

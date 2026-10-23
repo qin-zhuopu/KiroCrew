@@ -5349,7 +5349,7 @@ happens to run after the count crosses.
 Pair every ceiling with a zero-tolerance assertion over the values the branch itself
 wrote, diff-scoped against its base. The count keeps guarding the inheritance, the
 diff-scoped half names the author, and nothing is stored, so two branches have no
-ledger line to conflict on. `website/src/i18n/style/bnStyle.test.ts` carries both
+ledger line to conflict on. `bnStyle.test.ts` (deleted with the Bengali catalog; this fork ships English and Chinese only) carried both
 halves now; [i18n-gates](../../ci/i18n-gates.md) states the rule.
 
 ### A whole-tree registration pin, not selected by diff relevance
