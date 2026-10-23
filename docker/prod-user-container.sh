@@ -36,6 +36,7 @@ KIROCREW_PORT=$PORT
 VIRTUAL_HOST=$DOMAIN
 VIRTUAL_PORT=$PORT
 KIROCREW_CORS_ORIGINS=https://$DOMAIN
+KIROCREW_IAM_USER=$ID
 ENV
 chmod 600 "$ENV_FILE"
 
@@ -53,6 +54,14 @@ fi
 docker cp "$R/docker/dev-container-start.sh" "$NAME:/tmp/dev-start.sh"
 docker exec "$NAME" sh -c 'for b in "^DEFAULTS_MARK=" "^LANG_STEERING="; do
     sed -n "/$b/,/^fi$/p" /tmp/dev-start.sh > /tmp/blk.sh; sh -eu /tmp/blk.sh >/dev/null; done; rm -f /tmp/blk.sh /tmp/dev-start.sh'
+# Optional: the IAM id token the user signed in with (the launcher passes its
+# path). Kept OUT of the environment (docker inspect would show it): a file only
+# the container user can read, next to the user's other credentials.
+if [ -n "${KIROCREW_IAM_ID_TOKEN_FILE:-}" ] && [ -f "$KIROCREW_IAM_ID_TOKEN_FILE" ]; then
+    docker cp "$KIROCREW_IAM_ID_TOKEN_FILE" "$NAME:/home/kirocrew/.kiro/crew/iam_id_token"
+    docker exec -u root "$NAME" sh -c 'chown kirocrew:kirocrew /home/kirocrew/.kiro/crew/iam_id_token && chmod 600 /home/kirocrew/.kiro/crew/iam_id_token'
+    echo "stored the IAM id token in ~/.kiro/crew/iam_id_token (mode 600)"
+fi
 docker restart "$NAME" >/dev/null
 docker exec nginx-proxy docker-gen -notify "nginx -s reload" /app/nginx.tmpl /etc/nginx/conf.d/default.conf >/dev/null 2>&1 || true
 echo "started $NAME ($IMAGE): https://$DOMAIN/"
