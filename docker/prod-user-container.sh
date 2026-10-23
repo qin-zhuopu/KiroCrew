@@ -23,6 +23,9 @@ PORT=5476
 BASE_ENV="$HOME/.kirocrew-docker-dev.env"
 ENV_FILE="$HOME/.kirocrew-docker-prod-$ID.env"
 MODEL_DIR="$HOME/.semantic_search/models/all-MiniLM-L6-v2"
+# jc (jereh-cli): the host checkout, read-only, run with the image's node. Its
+# state (~/.jereh-cli) lives on the user's volume, never the host's.
+JC_DIR="${KIROCREW_DEV_JC:-$HOME/repo/jc/jereh-cli}"
 
 if docker inspect "$NAME" >/dev/null 2>&1; then
     echo "$NAME already exists; leaving it. https://$DOMAIN/"; exit 0
@@ -42,7 +45,9 @@ chmod 600 "$ENV_FILE"
 
 docker run -d --name "$NAME" --init --restart unless-stopped --network webproxy \
     --security-opt apparmor=unconfined --security-opt "seccomp=$R/docker/seccomp/kirocrew-seccomp.json" \
-    --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" "$IMAGE" >/dev/null
+    --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" -v "$JC_DIR:/opt/jereh-cli:ro" "$IMAGE" >/dev/null
+docker exec -u root "$NAME" sh -c 'for n in jc jereh jereh-cli; do printf "#!/bin/sh\nexec node /opt/jereh-cli/jereh-cli.js \"\$@\"\n" > /usr/local/bin/$n; chmod 755 /usr/local/bin/$n; done'
+echo "installed jc (jereh-cli) from the host checkout"
 
 if [ -d "$MODEL_DIR" ]; then
     docker exec "$NAME" mkdir -p /home/kirocrew/.semantic_search/models
@@ -61,6 +66,12 @@ if [ -n "${KIROCREW_IAM_ID_TOKEN_FILE:-}" ] && [ -f "$KIROCREW_IAM_ID_TOKEN_FILE
     docker cp "$KIROCREW_IAM_ID_TOKEN_FILE" "$NAME:/home/kirocrew/.kiro/crew/iam_id_token"
     docker exec -u root "$NAME" sh -c 'chown kirocrew:kirocrew /home/kirocrew/.kiro/crew/iam_id_token && chmod 600 /home/kirocrew/.kiro/crew/iam_id_token'
     echo "stored the IAM id token in ~/.kiro/crew/iam_id_token (mode 600)"
+    # And in jc's encrypted env store, where jc commands read credentials from.
+    if docker exec "$NAME" sh -c 'jc env set IAM_ID_TOKEN "$(cat ~/.kiro/crew/iam_id_token)" >/dev/null'; then
+        echo "stored the IAM id token in jc env as IAM_ID_TOKEN"
+    else
+        echo "WARNING: could not store the IAM id token in jc env"
+    fi
 fi
 docker restart "$NAME" >/dev/null
 docker exec nginx-proxy docker-gen -notify "nginx -s reload" /app/nginx.tmpl /etc/nginx/conf.d/default.conf >/dev/null 2>&1 || true
