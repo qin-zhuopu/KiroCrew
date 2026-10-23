@@ -103,8 +103,9 @@ def main() -> int:
     ap.add_argument("id")
     ap.add_argument("--cdp", type=int, default=9241)
     ap.add_argument("--prefix", default="aidlc")
+    ap.add_argument("--container", default="", help="default kirocrew-<id>; prod: kirocrew-prod-<id>")
     a = ap.parse_args()
-    name = f"kirocrew-{a.id}"
+    name = a.container or f"kirocrew-{a.id}"
     base = f"https://{a.prefix}-{a.id}.gb10.jereh-pe.cn"
     results: list[tuple[str, bool, str]] = []
 

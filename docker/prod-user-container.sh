@@ -1,0 +1,58 @@
+#!/bin/sh
+# [LOCAL] Start a PRODUCTION per-user Kiro Crew container (built wheel, no
+# source mount, no Vite) for one IAM 工号, isolated from the dev containers.
+#
+#   docker/prod-user-container.sh <工号> <image> [域名前缀=aicoding]
+#
+# Image: build it from a clean checkout of a commit (see the steering file
+# .kiro/steering/kirocrew-dev-containers.md, "生产容器"). Gives the user:
+# container kirocrew-prod-<id>, its own volume kirocrew-prod-<id>-home, domain
+# <prefix>-<id>.gb10.jereh-pe.cn, IAM sign-in (owner from the domain), the same
+# first-run defaults and Chinese-reply steering as the dev containers.
+# Idempotent: an existing container is left alone.
+set -eu
+ID="${1:?usage: prod-user-container.sh <工号> <image> [prefix]}"
+IMAGE="${2:?usage: prod-user-container.sh <工号> <image> [prefix]}"
+PREFIX="${3:-aicoding}"
+case "$ID" in *[!0-9]*|'') echo "工号 must be digits: $ID" >&2; exit 2;; esac
+R="$(cd "$(dirname "$0")/.." && pwd)"
+NAME="kirocrew-prod-$ID"
+VOL="kirocrew-prod-$ID-home"
+DOMAIN="$PREFIX-$ID.gb10.jereh-pe.cn"
+PORT=5476
+BASE_ENV="$HOME/.kirocrew-docker-dev.env"
+ENV_FILE="$HOME/.kirocrew-docker-prod-$ID.env"
+MODEL_DIR="$HOME/.semantic_search/models/all-MiniLM-L6-v2"
+
+if docker inspect "$NAME" >/dev/null 2>&1; then
+    echo "$NAME already exists; leaving it. https://$DOMAIN/"; exit 0
+fi
+
+# Base env minus everything dev-only (source mount, Vite, host node) and the
+# per-instance keys; the gateway itself serves the built dashboard.
+grep -v -E '^(VIRTUAL_HOST|VIRTUAL_PORT|KIROCREW_PORT|KIROCREW_CORS_ORIGINS|__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS|KIROCREW_OIDC_OWNER|KIROCREW_VITE_CACHE_DIR|PYTHONPATH|PATH)=' "$BASE_ENV" > "$ENV_FILE"
+cat >> "$ENV_FILE" <<ENV
+KIROCREW_PORT=$PORT
+VIRTUAL_HOST=$DOMAIN
+VIRTUAL_PORT=$PORT
+KIROCREW_CORS_ORIGINS=https://$DOMAIN
+ENV
+chmod 600 "$ENV_FILE"
+
+docker run -d --name "$NAME" --init --restart unless-stopped --network webproxy \
+    --security-opt apparmor=unconfined --security-opt "seccomp=$R/docker/seccomp/kirocrew-seccomp.json" \
+    --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" "$IMAGE" >/dev/null
+
+if [ -d "$MODEL_DIR" ]; then
+    docker exec "$NAME" mkdir -p /home/kirocrew/.semantic_search/models
+    docker cp "$MODEL_DIR" "$NAME:/home/kirocrew/.semantic_search/models/"
+    docker exec -u root "$NAME" chown -R kirocrew:kirocrew /home/kirocrew/.semantic_search
+fi
+# Same first-run defaults + reply-language steering as dev (one source: the
+# blocks in dev-container-start.sh), applied once, then a restart to load them.
+docker cp "$R/docker/dev-container-start.sh" "$NAME:/tmp/dev-start.sh"
+docker exec "$NAME" sh -c 'for b in "^DEFAULTS_MARK=" "^LANG_STEERING="; do
+    sed -n "/$b/,/^fi$/p" /tmp/dev-start.sh > /tmp/blk.sh; sh -eu /tmp/blk.sh >/dev/null; done; rm -f /tmp/blk.sh /tmp/dev-start.sh'
+docker restart "$NAME" >/dev/null
+docker exec nginx-proxy docker-gen -notify "nginx -s reload" /app/nginx.tmpl /etc/nginx/conf.d/default.conf >/dev/null 2>&1 || true
+echo "started $NAME ($IMAGE): https://$DOMAIN/"

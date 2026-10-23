@@ -33,3 +33,13 @@ m.REPLIES                         # 页面上已完成的助手回复数（js �
 - 测试自己开的会话、文件夹、目录要自己清；删目录前先删所有指向它的会话。
 - 浏览器显示「页面加载失败」先等一下，冷启动的 Vite 要几十秒；CDP 读截图要拷进工作区再读。
 - 模型偶尔回 5xx / 初始化超时 90 秒：重跑一次再下结论。
+
+## 生产容器（跑真实流程用，和开发容器互不影响）
+- 网址 `https://aicoding-<工号>.gb10.jereh-pe.cn/`，容器 `kirocrew-prod-<工号>`，数据盘 `kirocrew-prod-<工号>-home`；打包好的程序，不挂源码、无 Vite。
+- 出镜像（在干净的 worktree 里，别用主工作区，那里有别人没提交的 docker 改动）：
+  `git worktree add --detach ../KiroCrew-wt-prod <commit>`（已存在就 `git checkout --detach <commit>`）→
+  `website/node_modules` 软链主仓 → `cd website && npx vite build` → `cp -r website/dist src/kiro_crew/static/dist` →
+  `../KiroCrew/.venv/bin/python -m build --wheel --no-isolation` → 拷 `dist/kirocli-bin/arm64`、`dist/node-cache`、`dist/aidlc-cache` →
+  `docker build -f docker/Dockerfile.localdev -t kirocrew:prod-<sha> .`
+- 起容器：`docker/prod-user-container.sh <工号> kirocrew:prod-<sha>`；验收：`docker/dev-smoke-cdp.py <工号> --prefix aicoding --container kirocrew-prod-<工号>`。
+- 升级：出新镜像后 `docker rm -f kirocrew-prod-<工号>` 再跑起容器脚本（**不删数据盘**，数据保留）。
