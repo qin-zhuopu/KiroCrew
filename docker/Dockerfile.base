@@ -1,0 +1,24 @@
+# Base image for docker/Dockerfile.localdev: python:3.12-slim-trixie with the
+# Debian packages from docker/apt-packages.txt already installed.
+#
+# Installing those packages is the slowest step of a from-scratch localdev
+# build (about 4.5 minutes: the Debian mirror serves ~130 KB/s and Nexus has
+# no Debian proxy). Baking them in here once means a localdev build skips
+# apt entirely unless it is built with APT_UPDATE=1.
+#
+# Build and push with docker/build-dev-base.sh.
+
+ARG PYTHON_IMAGE=harbor.jereh.cn/base/python:3.12-slim-trixie
+FROM ${PYTHON_IMAGE}
+
+# apt mirror substituted for deb.debian.org (Nexus has no Debian proxy yet).
+ARG APT_MIRROR=mirrors.aliyun.com
+
+RUN --mount=type=bind,source=docker/apt-packages.txt,target=/tmp/apt-packages.txt \
+    set -eux; \
+    for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do \
+        [ -f "$f" ] && sed -i "s|deb.debian.org|${APT_MIRROR}|g" "$f"; \
+    done; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $(grep -vE '^\s*(#|$)' /tmp/apt-packages.txt); \
+    rm -rf /var/lib/apt/lists/*

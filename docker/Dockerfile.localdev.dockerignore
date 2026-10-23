@@ -14,3 +14,4 @@ dist/*
 !docker
 docker/*
 !docker/entrypoint.sh
+!docker/apt-packages.txt

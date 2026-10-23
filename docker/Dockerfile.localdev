@@ -42,27 +42,40 @@
 #     /usr/local/share/kirocrew/kiro-cli-version and (when the lane passes
 #     KIRO_CLI_VERSION) in the dev.kirocrew.kiro-cli.version OCI label.
 
-# Base image URL. Declared before FROM (global-scope ARG) so the whole image
-# can be rebased onto the intranet registry. Default: harbor.jereh.cn, which
-# mirrors python:3.12-slim-trixie (both amd64 and arm64). Pass
-# --build-arg BASE_IMAGE=python:3.12-slim-trixie for a public build.
+# Base image. Declared before FROM (global-scope ARG). The default is the
+# prebuilt kirocrew-dev-base on Harbor (docker/Dockerfile.base): python
+# 3.12-slim-trixie with docker/apt-packages.txt already installed, so this
+# build skips apt. It is built per arch; TARGETARCH (set by BuildKit) picks
+# the right one. After pushing a new base with docker/build-dev-base.sh,
+# bump BASE_TAG_DATE.
 #
-# Base: python:3.12-slim-trixie is pinned (not bare -slim) because kiro-cli's
+# A plain python image works too, but then pass APT_UPDATE=1 so the packages
+# get installed:  --build-arg BASE_IMAGE=python:3.12-slim-trixie --build-arg APT_UPDATE=1
+#
+# python:3.12-slim-trixie is pinned (not bare -slim) because kiro-cli's
 # gnu builds enforce a glibc floor of 2.34 on x86_64 and 2.39 on aarch64;
 # trixie ships 2.41 so ONE base covers both architectures. The wheel itself is
 # py3-none-any — multi-arch needs no compilation.
-ARG BASE_IMAGE=harbor.jereh.cn/base/python:3.12-slim-trixie
+ARG TARGETARCH
+ARG BASE_TAG_DATE=20261023
+ARG BASE_IMAGE=harbor.jereh.cn/base/kirocrew-dev-base:3.12-trixie-${TARGETARCH}-${BASE_TAG_DATE}
 
 FROM ${BASE_IMAGE}
 
 # Intranet mirror inputs — all overridable with --build-arg; defaults point at
 # the Jereh intranet so a plain build needs no public egress.
 #
+# APT_UPDATE: 0 (default) uses the packages already in the base image and
+# runs no apt at all. 1 re-runs apt-get update + install of
+# docker/apt-packages.txt on top of the base (to pick up a package-list change
+# or security updates without rebuilding the base, or when BASE_IMAGE is a
+# plain python image).
+ARG APT_UPDATE=0
 # APT: nexus.jereh.cn has NO Debian proxy today (its only apt proxy,
 # apt-aliyun, mirrors Ubuntu, and our base is Debian trixie), so the default
-# stays mirrors.aliyun.com (reachable from here, <0.1s; the host cannot reach
-# deb.debian.org directly — IPv6 unreachable / overseas timeout). When a Debian
-# proxy is added to nexus, pass --build-arg APT_MIRROR=nexus.jereh.cn/repository/<name>.
+# stays mirrors.aliyun.com (the host cannot reach deb.debian.org directly —
+# IPv6 unreachable / overseas timeout). When a Debian proxy is added to nexus,
+# pass --build-arg APT_MIRROR=nexus.jereh.cn/repository/<name>.
 ARG APT_MIRROR=mirrors.aliyun.com
 # pip: nexus pypi-public group aggregates the upstream pypi proxies.
 ARG PIP_INDEX_URL=https://nexus.jereh.cn/repository/pypi-public/simple/
@@ -72,17 +85,26 @@ ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
     PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST} \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-RUN set -eux; \
-    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
-        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+# Runtime toolset (list and reasons: docker/apt-packages.txt). Installed by
+# the base image; reinstalled here only with APT_UPDATE=1. Either way the
+# check at the end fails the build if a tool is missing, e.g. a plain python
+# BASE_IMAGE without APT_UPDATE=1.
+RUN --mount=type=bind,source=docker/apt-packages.txt,target=/tmp/apt-packages.txt \
+    set -eux; \
+    if [ "${APT_UPDATE}" = "1" ]; then \
+        for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do \
+            [ -f "$f" ] && sed -i "s|deb.debian.org|${APT_MIRROR}|g" "$f"; \
+        done; \
+        apt-get update; \
+        apt-get install -y --no-install-recommends $(grep -vE '^\s*(#|$)' /tmp/apt-packages.txt); \
+        rm -rf /var/lib/apt/lists/*; \
     fi; \
-    if [ -f /etc/apt/sources.list ]; then \
-        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list; \
-    fi
+    for t in curl git rg tini unzip xz; do \
+        command -v "$t" >/dev/null || { echo "missing $t: base image lacks docker/apt-packages.txt; build with --build-arg APT_UPDATE=1" >&2; exit 1; }; \
+    done
 
-
-# TARGETARCH is set by buildx: amd64 | arm64. Mapped to kiro-cli's
-# x86_64 / aarch64 artifact names below.
+# TARGETARCH again: a global ARG is not visible after FROM until redeclared.
+# Mapped to kiro-cli's x86_64 / aarch64 artifact names below.
 ARG TARGETARCH
 
 # Version stamped into OCI labels by the publish lane (dev builds: "dev").
@@ -113,23 +135,6 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO_URL}" \
       dev.kirocrew.node.version="${NODE_VERSION}" \
       dev.kirocrew.aidlc.version="${AIDLC_VERSION}" \
       dev.kirocrew.jereh-cli.version="${JEREH_CLI_VERSION}"
-
-# Runtime toolset for agent sessions: git (repo work), curl (healthcheck +
-# fetches), ripgrep (agent search), unzip (kiro-cli archive), xz-utils (the
-# Node.js tarball), tini (PID 1:
-# reap zombies from agent subprocess trees + forward SIGTERM so
-# `docker stop` shuts the gateway down gracefully instead of SIGKILL after
-# the timeout).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
-        git \
-        ripgrep \
-        tini \
-        unzip \
-        xz-utils \
-    && rm -rf /var/lib/apt/lists/*
 
 # kiro-cli — the agent runtime KiroCrew drives over ACP; chat sessions
 # require it. Global install (Q_INSTALL_GLOBAL) places kiro-cli,

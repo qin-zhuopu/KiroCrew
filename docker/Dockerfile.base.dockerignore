@@ -1,0 +1,5 @@
+# Build context for docker/Dockerfile.base: only the package list.
+*
+!docker
+docker/*
+!docker/apt-packages.txt

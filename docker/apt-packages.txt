@@ -1,0 +1,17 @@
+# Debian packages the KiroCrew localdev image needs at runtime. One per line.
+# Read by docker/Dockerfile.base (bakes them into the base image) and by
+# docker/Dockerfile.localdev when built with APT_UPDATE=1.
+#   ca-certificates  TLS roots
+#   curl             healthcheck + fetches
+#   git              repo work
+#   ripgrep          agent search
+#   tini             PID 1: reaps zombies, forwards SIGTERM
+#   unzip            kiro-cli archive
+#   xz-utils         Node.js tarball
+ca-certificates
+curl
+git
+ripgrep
+tini
+unzip
+xz-utils

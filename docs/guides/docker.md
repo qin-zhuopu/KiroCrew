@@ -446,10 +446,28 @@ the Jereh intranet instead of public sources, and each input is a
 
 | Build arg | Default | What it is |
 |-----------|---------|------------|
-| `BASE_IMAGE` | `harbor.jereh.cn/base/python:3.12-slim-trixie` | Base image URL (Harbor mirror; both amd64/arm64) |
+| `BASE_IMAGE` | `harbor.jereh.cn/base/kirocrew-dev-base:3.12-trixie-<arch>-<BASE_TAG_DATE>` | Prebuilt base: python 3.12-slim-trixie plus the Debian packages in `docker/apt-packages.txt` |
+| `BASE_TAG_DATE` | the date of the current base push | Picks which base image build to use |
+| `APT_UPDATE` | `0` | `0` runs no apt at all; `1` reinstalls `docker/apt-packages.txt` on top of the base |
 | `PIP_INDEX_URL` | `https://nexus.jereh.cn/repository/pypi-public/simple/` | pip package index (Nexus pypi-public group) |
 | `PIP_TRUSTED_HOST` | `nexus.jereh.cn` | Trusted host for pip |
-| `APT_MIRROR` | `mirrors.aliyun.com` | apt mirror substituted for `deb.debian.org` in the Debian sources |
+| `APT_MIRROR` | `mirrors.aliyun.com` | apt mirror substituted for `deb.debian.org`; used only when apt runs |
+
+#### The base image
+
+Installing the Debian packages is the slow part of a from-scratch build: the
+mirror serves 40 to 150 KB/s, so the step took 4.5 to 14 minutes when
+measured. `docker/Dockerfile.base` does it once and
+`docker/build-dev-base.sh` pushes the result to Harbor under a dated tag and a
+moving tag (`3.12-trixie-<arch>-<YYYYMMDD>` and `3.12-trixie-<arch>`). The
+localdev build starts from it and skips apt, which took a from-scratch build
+from 347 s to 73 s.
+
+Rebuild the base when `docker/apt-packages.txt` changes or to pick up Debian
+security updates, then set `BASE_TAG_DATE` in `docker/Dockerfile.localdev` to
+the new date. For a one-off package refresh without a new base, build the app
+image with `--build-arg APT_UPDATE=1`. Starting from a plain python image also
+needs `APT_UPDATE=1`; without it the build stops and names the missing tool.
 
 It also copies kiro-cli, Node.js and aidlc from a local cache in `dist/`
 instead of downloading them during the build, and installs jereh-cli (`jc`)
@@ -484,15 +502,16 @@ to public sources:
 
 ```
 DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev \
-  --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy> \
   --build-arg BASE_IMAGE=python:3.12-slim-trixie \
+  --build-arg APT_UPDATE=1 \
+  --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy> \
   -t kirocrew:dev .
 ```
 
 > Nexus has no Debian proxy today (its only apt proxy, `apt-aliyun`, mirrors
 > Ubuntu, and the base image is Debian trixie), so `APT_MIRROR` defaults to
-> the aliyun public mirror rather than a Nexus path. `BASE_IMAGE` and
-> `PIP_INDEX_URL` resolve fully on the intranet.
+> the aliyun public mirror rather than a Nexus path. Everything else resolves
+> on the intranet.
 
 ## Troubleshooting
 
