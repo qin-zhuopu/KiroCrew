@@ -23,6 +23,8 @@ export interface FolderConfigDraft {
   name: string
   /** create only: the project type the folder's AI-DLC is set up with. */
   projectType?: ProjectType
+  /** create + nameOnly: the project description the name was made from. */
+  description?: string
   /** Palette hex for the folder glyph tint; '' = default gray. */
   color: string
   /** Emoji icon replacing the default glyph; '' = default glyph. */
@@ -323,7 +325,7 @@ export default function FolderConfigModal({
     try {
       // Name-only create: the server turns the description into the directory name.
       const name = minimal ? (await api.suggestProjectName(description.trim())).name : trimmedName
-      await onSubmit({ ...draft, name, touched: minimal ? ['name'] : edited, ...(minimal ? { projectType } : {}) })
+      await onSubmit({ ...draft, name, touched: minimal ? ['name'] : edited, ...(minimal ? { projectType, description: description.trim() } : {}) })
     } catch (e) {
       // Stay open, keep every field, and say why. An icon rejection is the one
       // failure with a field to point at: anchor it there, localized, instead
@@ -366,7 +368,7 @@ export default function FolderConfigModal({
         onClose={onClose}
         guardAccidentalDismiss={isDirty || saving}
         maxWidth={480}
-        title={mode === 'create' ? i18nT('components.folderConfigModal.new_folder') : i18nT('components.folderConfigModal.folder_settings')}
+        title={mode === 'create' ? (minimal ? i18nT('pages.studioPage.new_project') : i18nT('components.folderConfigModal.new_folder')) : i18nT('components.folderConfigModal.folder_settings')}
         footer={
           <>
             <span className="mr-auto text-[11px] text-muted-strong">{i18nT('components.folderConfigModal.enter_to_submit')}</span>

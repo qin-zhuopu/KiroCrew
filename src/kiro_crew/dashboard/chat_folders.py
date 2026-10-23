@@ -3788,7 +3788,7 @@ async def api_chat_folder_suggest_name(request: web.Request) -> web.Response:
 
     try:
         async with aiohttp.ClientSession(
-            trust_env=False, timeout=aiohttp.ClientTimeout(total=30)
+            trust_env=False, timeout=aiohttp.ClientTimeout(total=90)
         ) as session:
             async with session.post(
                 url,
@@ -3804,7 +3804,7 @@ async def api_chat_folder_suggest_name(request: web.Request) -> web.Response:
                     raise ValueError(f"HTTP {resp.status}")
         answer = str(data["choices"][0]["message"]["content"])
     except Exception as exc:
-        logger.warning("project name suggestion failed: %s", exc)
+        logger.warning("project name suggestion failed: %s: %s", type(exc).__name__, exc)
         return web.json_response(
             {"error": "could not get a project name; try again", "code": "slug_llm_failed"},
             status=502,

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Folder, Plus } from 'lucide-react'
 import { useAppDispatch, useAppSelector } from '../store'
 import { createSlot } from '../store/chatSlice'
+import { PREFILL_STORAGE_KEY } from '../utils/navIntent'
 import { api } from '../api/client'
 import { lastActivityEpoch } from './chat/sessionOrder'
 import { timeAgo } from '../utils/timeAgo'
@@ -138,9 +139,20 @@ export default function StudioPage() {
           defaultProjectType={defaultType}
           onClose={() => setCreating(false)}
           onSubmit={async draft => {
-            await api.createChatFolder(draft.name.trim(), undefined, { create_workspace_dir: true, project_type: draft.projectType })
+            const folder = await api.createChatFolder(draft.name.trim(), undefined, { create_workspace_dir: true, project_type: draft.projectType }) as ChatFolder
             await queryClient.invalidateQueries({ queryKey: ['chat-folders'] })
             setCreating(false)
+            // Open the new project in a fresh chat with the AI-DLC command for its
+            // type and the description already typed, ready to send.
+            const slot = await dispatch(createSlot({ folder_id: folder.id, agent: folder.default_agent || undefined })).unwrap()
+            if (slot?.key) {
+              const cmd = draft.projectType === 'app' ? '/aidlc-citizen-full' : '/aidlc-citizen-prototype'
+              // The chat page's own prefill hand-off: seeds the composer when THIS
+              // slot activates (a Redux pendingInput would land in the old slot).
+              const prompt = `${cmd} ${draft.description ?? ''}`.trim()
+              try { sessionStorage.setItem(PREFILL_STORAGE_KEY, JSON.stringify({ slotKey: slot.key, prompt, ts: Date.now() })) } catch { /* ignore */ }
+              navigate(`/chat?sid=${encodeURIComponent(slot.key)}`)
+            }
           }}
         />
       )}
