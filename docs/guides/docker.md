@@ -437,6 +437,45 @@ requires BuildKit — the default builder since Docker 23. On an older engine
 (where the classic builder rejects `RUN --mount` with `Unknown flag: mount`),
 prefix the build with `DOCKER_BUILDKIT=1`.
 
+### Intranet build (Jereh)
+
+`docker/Dockerfile.localdev` is the intranet-mirror sibling of
+`docker/Dockerfile`. It behaves identically but pulls every network input from
+the Jereh intranet instead of public sources, and each input is a
+`--build-arg` so a plain build needs no public egress:
+
+| Build arg | Default | What it is |
+|-----------|---------|------------|
+| `BASE_IMAGE` | `harbor.jereh.cn/base/python:3.12-slim-trixie` | Base image URL (Harbor mirror; both amd64/arm64) |
+| `PIP_INDEX_URL` | `https://nexus.jereh.cn/repository/pypi-public/simple/` | pip package index (Nexus pypi-public group) |
+| `PIP_TRUSTED_HOST` | `nexus.jereh.cn` | Trusted host for pip |
+| `APT_MIRROR` | `mirrors.aliyun.com` | apt mirror substituted for `deb.debian.org` in the Debian sources |
+
+It also copies the kiro-cli binaries from `dist/kirocli-bin/` instead of
+downloading them from AWS (the container cannot complete the AWS TLS handshake
+through the intranet proxy). Stage a host-installed kiro-cli there first.
+
+```
+make wheel                                   # builds dist/kirocrew-*.whl
+# stage kiro-cli: dist/kirocli-bin/{kiro-cli,kiro-cli-chat,kiro-cli-term,version}
+DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev -t kirocrew:dev .
+```
+
+Override any mirror, e.g. once Nexus gains a Debian apt proxy, or to fall back
+to public sources:
+
+```
+DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev \
+  --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy> \
+  --build-arg BASE_IMAGE=python:3.12-slim-trixie \
+  -t kirocrew:dev .
+```
+
+> Nexus has no Debian proxy today (its only apt proxy, `apt-aliyun`, mirrors
+> Ubuntu, and the base image is Debian trixie), so `APT_MIRROR` defaults to
+> the aliyun public mirror rather than a Nexus path. `BASE_IMAGE` and
+> `PIP_INDEX_URL` resolve fully on the intranet.
+
 ## Troubleshooting
 
 For solutions to common Docker deployment issues — port binding, permission

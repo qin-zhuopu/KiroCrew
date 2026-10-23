@@ -1,20 +1,28 @@
-# KiroCrew gateway image — headless dashboard + channel bots (Slack/Discord/
-# Telegram/WeCom/Webex) in a container.
+# KiroCrew gateway image — LOCAL DEV / intranet build (headless dashboard +
+# channel bots). This is the intranet-mirror sibling of docker/Dockerfile:
+# the upstream production Dockerfile is left byte-identical to pip for a given
+# version and pulls from public sources; THIS file parameterises every network
+# input so a Jereh intranet build needs no public egress.
+#
+# Everything an intranet build reaches is a --build-arg with an intranet
+# default; override any of them, or just build with no args to use the
+# defaults:
+#   BASE_IMAGE      base image URL          (default harbor.jereh.cn)
+#   PIP_INDEX_URL   pip package index       (default nexus.jereh.cn pypi-public)
+#   PIP_TRUSTED_HOST  trusted host for pip   (default nexus.jereh.cn)
+#   APT_MIRROR      apt mirror host for Debian sources (default mirrors.aliyun.com;
+#                   nexus has no Debian proxy today — see note at the apt step)
 #
 # Build contract: the image consumes the CI-BUILT WHEEL from dist/ (the same
 # artifact pip users install — frontend staged in, version stamped), never a
 # raw source tree. Building from source here would duplicate build-wheel.yml
 # and let the Docker bytes drift from the pip bytes for the same version.
-#   docker build -f docker/Dockerfile .        (requires dist/kirocrew-*.whl
-#                                                and BuildKit — the default
-#                                                builder since Docker 23; on
-#                                                older engines prefix with
-#                                                DOCKER_BUILDKIT=1)
-#
-# Base: python:3.12-slim-trixie is pinned (not bare -slim) because kiro-cli's
-# gnu builds enforce a glibc floor of 2.34 on x86_64 and 2.39 on aarch64;
-# trixie ships 2.41 so ONE base covers both architectures. The wheel itself is
-# py3-none-any — multi-arch needs no compilation.
+#   DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev .
+#       (requires dist/kirocrew-*.whl + dist/kirocli-bin/, and BuildKit — the
+#        default builder since Docker 23; on older engines prefix the env var)
+#   # override a mirror, e.g. once nexus has a Debian apt proxy:
+#   #   --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy>
+#   #   --build-arg BASE_IMAGE=python:3.12-slim-trixie   (public fallback)
 #
 # Security posture:
 #   - Non-root user (kirocrew, uid 1000). All state lives under
@@ -34,21 +42,42 @@
 #     /usr/local/share/kirocrew/kiro-cli-version and (when the lane passes
 #     KIRO_CLI_VERSION) in the dev.kirocrew.kiro-cli.version OCI label.
 
-FROM python:3.12-slim-trixie
+# Base image URL. Declared before FROM (global-scope ARG) so the whole image
+# can be rebased onto the intranet registry. Default: harbor.jereh.cn, which
+# mirrors python:3.12-slim-trixie (both amd64 and arm64). Pass
+# --build-arg BASE_IMAGE=python:3.12-slim-trixie for a public build.
+#
+# Base: python:3.12-slim-trixie is pinned (not bare -slim) because kiro-cli's
+# gnu builds enforce a glibc floor of 2.34 on x86_64 and 2.39 on aarch64;
+# trixie ships 2.41 so ONE base covers both architectures. The wheel itself is
+# py3-none-any — multi-arch needs no compilation.
+ARG BASE_IMAGE=harbor.jereh.cn/base/python:3.12-slim-trixie
 
-# [LOCAL DEV OVERRIDE] Debian trixie 源换阿里云镜像:本机到 deb.debian.org
-# 走不通(IPv6 不可达/境外超时),国内镜像 <0.1s。仅本地 dev 构建用。
-# [LOCAL DEV OVERRIDE] pip 走阿里云 PyPI 镜像(内网直连,快);仅本地 dev。
-ENV PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ \
-    PIP_TRUSTED_HOST=mirrors.aliyun.com \
+FROM ${BASE_IMAGE}
+
+# Intranet mirror inputs — all overridable with --build-arg; defaults point at
+# the Jereh intranet so a plain build needs no public egress.
+#
+# APT: nexus.jereh.cn has NO Debian proxy today (its only apt proxy,
+# apt-aliyun, mirrors Ubuntu, and our base is Debian trixie), so the default
+# stays mirrors.aliyun.com (reachable from here, <0.1s; the host cannot reach
+# deb.debian.org directly — IPv6 unreachable / overseas timeout). When a Debian
+# proxy is added to nexus, pass --build-arg APT_MIRROR=nexus.jereh.cn/repository/<name>.
+ARG APT_MIRROR=mirrors.aliyun.com
+# pip: nexus pypi-public group aggregates the upstream pypi proxies.
+ARG PIP_INDEX_URL=https://nexus.jereh.cn/repository/pypi-public/simple/
+ARG PIP_TRUSTED_HOST=nexus.jereh.cn
+
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST} \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 RUN set -eux; \
     if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
-        sed -i "s|deb.debian.org|mirrors.aliyun.com|g" /etc/apt/sources.list.d/debian.sources; \
+        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
     fi; \
     if [ -f /etc/apt/sources.list ]; then \
-        sed -i "s|deb.debian.org|mirrors.aliyun.com|g" /etc/apt/sources.list; \
+        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list; \
     fi
 
 
