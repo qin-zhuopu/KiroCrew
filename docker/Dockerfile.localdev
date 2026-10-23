@@ -81,9 +81,14 @@ ARG APT_MIRROR=mirrors.aliyun.com
 ARG PIP_INDEX_URL=https://nexus.jereh.cn/repository/pypi-public/simple/
 ARG PIP_TRUSTED_HOST=nexus.jereh.cn
 
+# Timeout and retries are raised because a package Nexus has not cached yet
+# (the first build for a new architecture) is fetched upstream on demand, and
+# that took longer than pip's default 15 s read timeout.
 ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
     PIP_TRUSTED_HOST=${PIP_TRUSTED_HOST} \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=5
 
 # Runtime toolset (list and reasons: docker/apt-packages.txt). Installed by
 # the base image; reinstalled here only with APT_UPDATE=1. Either way the
@@ -242,23 +247,17 @@ ENV AIDLC_BIN_DIR=/opt/aidlc/bin \
     AIDLC_INSTALL_ROOT=/opt/aidlc/share \
     PATH=/opt/aidlc/bin:${PATH}
 #
-# The published release has no linux-x64 binary, so on amd64 the cache holds
-# one built from the release's source commit, with its own .sha256 sidecar
-# instead of a line in the official checksums.txt. That sidecar is verified
-# here and its line appended to a scratch copy of checksums.txt so the
-# installer's own checksum step accepts it.
+# The installer only accepts a binary the release itself lists: version.json
+# names every asset per target, checksums.txt may name nothing else, and both
+# are checked. The published releases list linux-arm64 and windows-x64 only, so
+# an amd64 build needs an aidlc release that includes linux-x64; a binary built
+# separately cannot be slipped in.
 RUN --mount=type=bind,source=dist/aidlc-cache,target=/tmp/aidlc-cache \
     set -eux; \
     case "${TARGETARCH}" in amd64) BIN=aidlc-linux-x64 ;; arm64) BIN=aidlc-linux-arm64 ;; \
         *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; esac; \
-    SRC=$(mktemp -d); cp -r /tmp/aidlc-cache/. "$SRC/"; \
-    if [ -f "$SRC/$BIN.sha256" ] && ! grep -q "  $BIN\$" "$SRC/checksums.txt"; then \
-        (cd "$SRC" && sha256sum -c "$BIN.sha256"); \
-        echo "aidlc: $BIN is a local build, not part of the published release"; \
-        cat "$SRC/$BIN.sha256" >> "$SRC/checksums.txt"; \
-    fi; \
-    sh "$SRC/install.sh" --from "$SRC" --version "${AIDLC_VERSION}" --yes --quiet; \
-    rm -rf "$SRC"; \
+    grep -q "  $BIN\$" /tmp/aidlc-cache/checksums.txt || { echo "aidlc ${AIDLC_VERSION} has no $BIN in its release; publish one that includes it" >&2; exit 1; }; \
+    sh /tmp/aidlc-cache/install.sh --from /tmp/aidlc-cache --version "${AIDLC_VERSION}" --yes --quiet; \
     aidlc --version
 
 # Container networking: published ports map to the bridge interface, so the

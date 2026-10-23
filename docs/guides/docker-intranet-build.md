@@ -34,7 +34,7 @@
 | 系统软件包 | `docker/apt-packages.txt` | 阿里云 Debian 镜像 | 只在做基础层时，或者设了 `APT_UPDATE=1` |
 | kiro-cli | `docker/versions.env` 的 `KIRO_CLI_VERSION` | AWS（经代理），先缓存到 `dist/kirocli-bin/<架构>/` | 不联网 |
 | Node.js | `NODE_VERSION` | 阿里云 `nodejs-release`，先缓存到 `dist/node-cache/` | 不联网 |
-| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/`。x64 版 MinIO 上没有，要自己编（见第十节） | 不联网 |
+| aidlc | `AIDLC_VERSION` | 内网 MinIO，先缓存到 `dist/aidlc-cache/`。MinIO 上现在没有 x64 版（见第十节） | 不联网 |
 | jereh-cli | `JEREH_CLI_VERSION` | 内网 Nexus 的 npm 源 | 连内网 Nexus |
 | Python 依赖包 | wheel 安装包里写的 | 内网 Nexus 的 `pypi-public` | 连内网 Nexus |
 | Kiro Crew 本身 | `dist/kirocrew-*.whl` | 本机 `make wheel` 打出来的 | 不联网 |
@@ -384,7 +384,7 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 ## 九、还没做的
 
 - Nexus 上没有 Debian 源。有了以后，`APT_MIRROR` 传 Nexus 的地址，系统软件包也能走内网。
-- x64 镜像的做法写在第十节，还没有验证完。
+- x64 镜像还做不出来：MinIO 上的 aidlc 没有 Linux x64 版，要等 aidlc 发一个带 x64 的版本（见第十节）。
 - IAM 的 JWT 还不在凭据名单里，用环境变量传进去不会被存进数据卷。
 - `dev-user-container.sh` 还在用旧镜像，还没换成本文的内网镜像。
 - 语义搜索模型还没做进镜像，每个新数据卷都要拷一次（见 6.5）。
@@ -398,26 +398,16 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
 
 1. **缓存在本机做**：`AIDLC_LOCAL_BINARY=<x64 版 aidlc> docker/cache-build-deps.sh --arch amd64`。
    kiro-cli 存到 `dist/kirocli-bin/amd64/`，Node.js 存 `linux-x64` 的包。
-2. **aidlc 要自己编 x64 版**。MinIO 上每个 aidlc 版本只发布了 `linux-arm64` 和 `windows-x64`。
-   用这个版本 `version.json` 里 `sourceDigest` 指的那个提交来编：
-
-   ```bash
-   cd <aidlc-workflows 仓库>
-   git worktree add --detach /tmp/aidlc-x64 <sourceDigest>
-   ln -s "$PWD/node_modules" /tmp/aidlc-x64/node_modules
-   cd /tmp/aidlc-x64
-   env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
-     BUN_CONFIG_REGISTRY=https://nexus.jereh.cn/repository/npm-public/ \
-     AIDLC_BUILD_VERSION=<aidlc 版本> bun scripts/build-binaries.ts --target bun-linux-x64
-   # 产物：build/binaries/linux-x64/aidlc
-   ```
-
-   - bun 交叉编译要先下载 x64 版的 bun 运行时（约 40 MB）。不设 `BUN_CONFIG_REGISTRY` 时会卡住不动，
-     10 分钟都没有输出；改从 Nexus 下载约 3 分钟，下好后会留在本机。
-   - 缓存脚本发现发布包里没有 `aidlc-linux-x64`，就会用 `AIDLC_LOCAL_BINARY` 给的文件，
-     另外写一个 `aidlc-linux-x64.sha256`。官方的 `checksums.txt` 不改。
-   - 构建时会先核对这个 `.sha256`，再把它追加到临时拷贝的 `checksums.txt` 里，安装脚本才认这个文件。
-     日志里会打印 `aidlc: aidlc-linux-x64 is a local build`。
+2. **aidlc 必须用发布里自带的 x64 版**。MinIO 上每个 aidlc 版本只发布了 `linux-arm64` 和 `windows-x64`，
+   所以现在 x64 镜像做不出来，缓存脚本和构建都会在这一步停下并说明原因。
+   - **自己编一个 x64 版塞进去行不通**，试过了：x64 版本身能编出来（见下），但安装程序会核对 `version.json` 里列出的文件，
+     清单里多出一个发布里没有的文件就报 `checksums.txt contains unknown asset`；不改清单又报
+     `release manifest does not provide aidlc-linux-x64`。
+   - 正确做法是让 aidlc 发一个带 x64 的版本：在 aidlc-workflows 仓库运行
+     `bun scripts/citizen-release.ts --with-binaries --targets linux-arm64,linux-x64,windows-x64`。
+   - 在 arm64 机器上交叉编译 x64 版时，bun 要先下载 x64 版的 bun 运行时（约 40 MB）。不设
+     `BUN_CONFIG_REGISTRY=https://nexus.jereh.cn/repository/npm-public/` 会卡住不动，10 分钟都没有输出；
+     设了以后从 Nexus 下载约 3 分钟，下好后会留在本机。
 3. **把构建要用的文件打包传过去**：wheel、`dist/kirocli-bin/amd64`、x64 的 Node.js 包、`dist/aidlc-cache`、
    两个 Dockerfile、`apt-packages.txt`、`entrypoint.sh`。不传 `.dockerignore`：只传构建要用的文件，
    就不需要它；而且 Docker 20.10 不一定认 `<Dockerfile>.dockerignore`。
@@ -431,7 +421,14 @@ docker rm -f kc-verify && docker volume rm kc-verify-home
    ```
 
    `-R 18888` 不写目标地址时，会在远端开一个 SOCKS 代理，流量从本机出去。`--network host` 让构建能连到这个端口。
-5. **应用层**：在 x64 机器上用 `Dockerfile.localdev` 正常构建。`TARGETARCH` 自动是 `amd64`，
-   会选 amd64 的基础层、kiro-cli 和 Node.js。验证方法和第八节一样，再推到 Harbor。
+5. **应用层**：在 x64 机器上用 `Dockerfile.localdev` 构建，**要加 `--platform linux/amd64 --build-arg TARGETARCH=amd64`**。
+   Docker 20.10 不会自动填 `FROM` 前面的 `TARGETARCH`，不加的话基础镜像名会变成 `...-trixie--20261023`，报 not found。
+   验证方法和第八节一样，再推到 Harbor。
+   - 第一次为新架构构建时，Nexus 还没缓存 x64 的 Python 包，要现去外面拉，比 pip 默认的 15 秒超时还慢，会报
+     `Read timed out` 然后失败。`Dockerfile.localdev` 已经把 pip 的超时调到 120 秒、重试 5 次。
 
 整套步骤写在 `/tmp/kc-x64-build.sh` 里（临时脚本，没有放进仓库），每一步都打北京时间。
+
+目前做到哪：x64 基础层已经推到 Harbor（`kirocrew-dev-base:3.12-trixie-amd64-20261023` 和
+`3.12-trixie-amd64`），通过反向隧道装系统软件包用了 14 分钟。应用层在 x64 机器上已经能装好 kiro-cli、Node.js、
+jc 和 Python 包，只差 aidlc。
