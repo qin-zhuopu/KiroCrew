@@ -10092,7 +10092,9 @@
     "settings": "设置",
     "task_runner": "Task Runner",
     "webhooks": "Webhook",
-    "crew_members": "队友"
+    "crew_members": "队友",
+    "studio": "AI Studio",
+    "global_menu": "全局菜单"
   },
   "pages": {
     "agentsPage": {

@@ -59,6 +59,8 @@ export function useRouteActiveModel(pathname: string, search: string, advertised
         && new URLSearchParams(search).get('tab') === wanted
     }
     if (path === '/apps') return activePath === '/apps'
+    // The home page `/` is AI Studio, so its rail row is lit there too.
+    if (path === '/studio' && activePath === '/') return true
     const selfActive = activePath === path || activePath.startsWith(path + '/')
     // Only the host of a currently-showing promoted row yields, so every other
     // param-free row keeps its original behaviour byte for byte.

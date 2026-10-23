@@ -4117,7 +4117,12 @@ html[data-font-family="opendyslexic"] .nav-item {
   }
 }
 
-/* Local fork: no top bar on desktop. Phones keep it, it holds their only menu button. */
+/* Local fork: on desktop the top bar shows only the global nav menu; every other
+   top-bar control is hidden. Phones keep the full bar (it holds their only menu
+   button), without the global menu. */
+[data-testid="global-nav"] { display: none; }
 @media (min-width: 768px) {
-  [data-testid="dashboard-shell"] header.topbar { display: none; }
+  [data-testid="dashboard-shell"] header.topbar { display: flex; align-items: center; }
+  [data-testid="dashboard-shell"] header.topbar > :not([data-testid="global-nav"]) { display: none; }
+  [data-testid="global-nav"] { display: flex; }
 }

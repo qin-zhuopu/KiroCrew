@@ -80,6 +80,7 @@ import AppIcon from './components/AppIcon'
 import { Lightbox } from './components/MarkdownRenderer'
 const SessionsPage = lazy(() => import('./pages/SessionsPage'))
 const StudioPage = lazy(() => import('./pages/StudioPage'))
+import GlobalNavMenu from './shell/GlobalNavMenu'
 import { useNotificationSheet, NotificationSheet } from './shell/notifications/notificationSheet'
 import LogsPage from './pages/LogsPage'
 // Lazy: /members is a standalone surface not needed at startup, and the main
@@ -1942,6 +1943,9 @@ export default function App() {
           : { gridArea: 'topbar', zIndex: TOPBAR_Z }}
         {...(focusActive ? topPeek.surfaceProps : {})}
       >
+        {/* Local fork: the global nav menu. On desktop it is the ONLY thing the
+            top bar shows (index.css hides the rest); phones keep the full bar. */}
+        <GlobalNavMenu />
         {/* Left: mobile menu toggle + inline instance selector. The brand now
             lives in the sidebar (item 1.1). The selector reuses InstanceTabBar's
             visibility rule — it renders nothing unless >=1 remote instance

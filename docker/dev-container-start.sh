@@ -23,6 +23,7 @@ if [ ! -f "$DEFAULTS_MARK" ]; then
         kirocrew config set agent.sandbox_allow_unsandboxed_exec true
     fi
     kirocrew config set dashboard.tips_enabled false
+    kirocrew config set dashboard.language zh-CN
     # No anonymous usage heartbeat, and no first-run chapters (import setup,
     # privacy, customize/look/about-you, Meet CrewMates): every one keeps its
     # defaults, and the user lands straight in chat.
@@ -35,6 +36,26 @@ if [ ! -f "$DEFAULTS_MARK" ]; then
     kirocrew config set agent.acp_backend kas
     kirocrew config set agent.member_acp_backend kas
     date -u +%FT%TZ > "$DEFAULTS_MARK"
+fi
+
+# Reply language: user-level steering every kiro-cli engine loads for every
+# agent (Crew's own, aidlc and its delegated agents), so the agent writes Chinese
+# even when the user, a button or a tool hands it English. Written when absent;
+# a user edit is kept. ([UI LANGUAGE] alone only steers tool-call labels.)
+LANG_STEERING="$HOME/.kiro/steering/reply-language-zh.md"
+if [ ! -f "$LANG_STEERING" ]; then
+    mkdir -p "$(dirname "$LANG_STEERING")"
+    cat > "$LANG_STEERING" <<'MD'
+---
+inclusion: always
+---
+
+# 语言：全程使用简体中文
+
+- 所有输出一律用简体中文：回复、过程说明（包括「我先做什么」这类开场一句）、提问、选项、总结、计划、文档、提交说明，不论用户、按钮、技能说明或工具输出用的是什么语言。
+- 代码、命令、路径、标识符、日志原文保持原样，不翻译。
+- 委派给子智能体时，同样要求它用简体中文输出。
+MD
 fi
 
 # The image entrypoint scrubs credentials from the environment and seeds the

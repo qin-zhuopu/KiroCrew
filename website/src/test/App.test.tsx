@@ -784,9 +784,9 @@ describe('App routing', () => {
     // The icon-only row still names itself for assistive tech via aria-label,
     // since the visible text only mounts on hover (no permanent DOM text node).
     expect(screen.getByLabelText('Sessions')).toBeInTheDocument()
-    // Hover the first row -> its portaled label text should mount.
+    // Hover the first row (AI Studio, the home page) -> its portaled label mounts.
     fireEvent.mouseEnter(rows[0])
-    expect(await screen.findByText('Sessions')).toBeInTheDocument()
+    expect((await screen.findAllByText('AI Studio')).length).toBeGreaterThan(1)
     // Leave -> label begins fade-out (still present until the timer).
     fireEvent.mouseLeave(rows[0])
   })
@@ -920,7 +920,7 @@ describe('App routing', () => {
     expect(rows[0].getAttribute('tabindex')).toBe('0')
     // Focus -> the portaled label mounts (parity with hover).
     fireEvent.focus(rows[0])
-    expect(await screen.findByText('Sessions')).toBeInTheDocument()
+    expect((await screen.findAllByText('AI Studio')).length).toBeGreaterThan(1)
     // Blur -> begins fade-out (still mounted until the unmount timer).
     fireEvent.blur(rows[0])
     // Enter activates without throwing (navigates to the row's route).
@@ -1058,7 +1058,8 @@ describe('App routing', () => {
     // three-track grid depends on that being exactly three in-flow children.
     const centre = trigger.parentElement!
     const header = centre.parentElement!
-    const flow = [...header.children].filter(el => !el.className.includes('absolute'))
+    // The local fork's global nav menu is display:none wherever the three tracks render.
+    const flow = [...header.children].filter(el => !el.className.includes('absolute') && el.getAttribute('data-testid') !== 'global-nav')
     expect(flow[0]).toHaveClass('tb-left')
     expect(flow[1]).toBe(centre)
     expect(flow[2]).toHaveClass('tb-right')

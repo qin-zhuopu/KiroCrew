@@ -1243,7 +1243,42 @@ async def _init_folder_aidlc(path: str) -> bool:
     prior = await asyncio.to_thread(_take_aside_cli_json, cli_json)
     ok = await _run_folder_aidlc(exe, path)
     await asyncio.to_thread(_merge_back_cli_json, cli_json, prior, ok)
+    if ok:
+        await asyncio.to_thread(_pin_aidlc_reply_language, path)
     return ok
+
+
+#: Optional. A BCP-47 tag (``zh-CN``) AI-DLC must write in for every project the
+#: folder create sets up; recorded once in the project's own AI-DLC memory, which
+#: AI-DLC hands to the conductor and every delegated agent on each step.
+AIDLC_REPLY_LANGUAGE_ENV = "KIROCREW_AIDLC_REPLY_LANGUAGE"
+_AIDLC_LANGUAGE_NOTES = {
+    "zh-CN": (
+        "\n## Language\n\n"
+        "Write every output in Simplified Chinese (简体中文): replies, the opening "
+        "line before a step, questions, options, summaries, plans, documents and "
+        "commit messages, whatever language the person, a button, a skill or a "
+        "tool used. Code, commands, paths, identifiers and log text stay as they "
+        "are. Tell every delegated agent the same.\n"
+    ),
+}
+
+
+def _pin_aidlc_reply_language(path: str) -> None:
+    note = _AIDLC_LANGUAGE_NOTES.get(os.environ.get(AIDLC_REPLY_LANGUAGE_ENV, "").strip())
+    if not note:
+        return
+    project_md = os.path.join(path, "aidlc", "spaces", "default", "memory", "project.md")
+    try:
+        with open(project_md, encoding="utf-8") as fh:
+            if "## Language" in fh.read():
+                return
+        with open(project_md, "a", encoding="utf-8") as fh:
+            fh.write(note)
+    except OSError:
+        logger.warning(
+            "could not record the AI-DLC reply language in %s", project_md, exc_info=True
+        )
 
 
 def _take_aside_cli_json(cli_json: str) -> dict[str, Any] | None:

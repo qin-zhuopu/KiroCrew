@@ -9,9 +9,9 @@ https://<prefix>-<id>.gb10.jereh-pe.cn and checks, in order:
   1. sign-in link -> lands on the AI Studio home, no first-run dialog
   2. left nav starts collapsed
   3. IAM sign-in is offered (owner read from the domain)
-  4. a plain chat answers
+  4. a plain chat answers -- in Chinese, though it is asked in English
   5. new folder -> ~/workspaces/<name> exists with AI-DLC set up, default agent aidlc
-  6. a chat in that folder runs the aidlc agent and its hooks answer
+  6. a chat in that folder runs the aidlc agent, its hooks answer, in Chinese
   7. clean-up: the chats it opened, then the folder record, then the directory
      (a chat left pointing at a deleted directory shows "not found" to the user)
 
@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -34,6 +35,11 @@ import websocket  # websocket-client
 
 #: Completed assistant turns on screen: each one ends with its credits line.
 REPLIES = "((document.querySelector('main')?.innerText||'').match(/credits/g)||[]).length"
+
+
+def cjk(text: str) -> int:
+    """How many CJK ideographs ``text`` holds (the "answered in Chinese" test)."""
+    return sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
 
 
 def sh(*args: str) -> str:
@@ -113,9 +119,15 @@ def main() -> int:
         tab.goto(f"{base}/?token={token}")
         landed = tab.wait("!!document.querySelector('[data-testid=studio-page]')", 150)
         dialog = tab.js("!!document.querySelector('[role=dialog]')")
-        topbar = tab.js("getComputedStyle(document.querySelector('header.topbar')||document.body).display")
-        step("1 lands on AI Studio, no first-run dialog, no desktop top bar",
-             landed and not dialog and topbar == "none", str(tab.js("location.pathname")))
+        topbar = tab.js(
+            "(()=>{const h=document.querySelector('header.topbar');if(!h)return 'no header';"
+            "const shown=[...h.children].filter(c=>getComputedStyle(c).display!=='none').map(c=>c.getAttribute('data-testid')||c.className.split(' ')[0]);"
+            "return shown.join(',')})()"
+        )
+        step("1 lands on AI Studio, no first-run dialog; top bar shows only the global menu",
+             landed and not dialog and topbar == "global-nav", f"{tab.js('location.pathname')} topbar={topbar}")
+        step("1b global menu has AI Studio and leads to it",
+             bool(tab.js("!!document.querySelector('[data-testid=global-nav-studio][href=\"/studio\"]')")))
         collapsed = tab.js(
             "[...document.querySelectorAll('button[aria-label]')]"
             ".some(b=>/Expand sidebar|展开侧边栏/.test(b.getAttribute('aria-label')))"
@@ -135,14 +147,21 @@ def main() -> int:
         tab.goto(f"{base}/chat?sid={fresh}")
         tab.wait("!!document.querySelector('textarea')", 60)
         made_chats = [str(fresh or "")]
-        prompt = "Reply with exactly the word PONG and nothing else."
+        # Asked in ENGLISH on purpose: the reply must still be Chinese
+        # (~/.kiro/steering/reply-language-zh.md), and must contain PONG.
+        prompt = "Reply with the word PONG, then one short sentence about what you can do."
         for _attempt in range(3):  # a fresh page can drop the first Enter while it mounts
             time.sleep(3)
             tab.send_chat(prompt)
             if tab.wait("(document.querySelector('main')?.innerText||'').includes(%s)" % json.dumps(prompt), 15):
                 break
-        ok = tab.wait(REPLIES + " >= 1 && document.querySelector('main').innerText.includes('PONG')", 180)
-        step("4 plain chat answers", ok)
+        ok = tab.wait(
+            REPLIES + " >= 1 && (document.querySelector('main').innerText.split(%s).pop()||'').includes('PONG')"
+            % json.dumps(prompt),
+            180,
+        )
+        reply = ((tab.js("document.querySelector('main')?.innerText||''") or "").split(prompt)[-1])
+        step("4 plain chat answers, in Chinese", ok and cjk(reply) >= 5, reply.replace("\n", " ")[:80])
 
         folder = f"smoke-{int(time.time())}"
         # 5a: New project on the Studio page opens the same name-only form.
@@ -189,8 +208,11 @@ def main() -> int:
             answered = tab.wait(f"{REPLIES} > {before}", 240)
             text = (tab.js("document.querySelector('main')?.innerText") or "")
             hooks_off = "not running AI-DLC's hooks" in text
-            step("6 aidlc agent answers in the folder, hooks running", clicked and answered and not hooks_off,
-                 "hooks-off message seen" if hooks_off else "")
+            doctor = text.split("/aidlc --doctor")[-1]
+            step("6 aidlc agent answers in the folder in Chinese, hooks running",
+                 clicked and answered and not hooks_off and cjk(doctor) >= 10
+                 and all(cjk(ln) > 0 for ln in doctor.split("\n") if len(ln) > 20 and re.search(r"[A-Za-z]{4,} [A-Za-z]{3,} ", ln)),
+                 "hooks-off message seen" if hooks_off else doctor.replace("\n", " ")[:80])
             # Opening the project again goes back to that same (latest) chat.
             first = made_chats[-1]
             tab.goto(f"{base}/")
@@ -202,14 +224,39 @@ def main() -> int:
             tab.wait("!!new URLSearchParams(location.search).get('sid')", 30)
             time.sleep(2)
             step("6b reopening the project returns to its latest chat", sid() == first, f"{sid()} vs {first}")
+            # Every chat whose project is this smoke directory, not only the ones we
+            # think we opened: a chat left pointing at a deleted directory is what
+            # the user then sees as "not found" (pitfall 20261023-103000).
+            smoke_dir = f"/home/kirocrew/workspaces/{folder}"
+            under = tab.js(
+                "(async()=>{const d=await (await fetch('/api/chat/slots')).json();const s=Array.isArray(d)?d:(d.slots||[]);"
+                "return s.filter(x=>(x.project||'')===%s||(x.project||'').startsWith(%s)||%s.includes(x.key)).map(x=>x.key)})()"
+                % (json.dumps(smoke_dir), json.dumps(smoke_dir + "/"), json.dumps([k for k in made_chats if k]))
+            ) or []
             gone = [
                 tab.js("(async()=>(await fetch('/api/chat/slots/'+%s,{method:'DELETE'})).status)()" % json.dumps(k))
-                for k in dict.fromkeys(made_chats)
-                if k
+                for k in under
             ]
             tab.js("(async()=>(await fetch('/api/chat/folders/'+%s,{method:'DELETE'})).status)()" % json.dumps(fid))
-            subprocess.run(["docker", "exec", name, "rm", "-rf", f"/home/kirocrew/workspaces/{folder}"], check=False)
-            step("7 clean-up", all(g == 200 for g in gone), f"{folder} chats={gone}")
+            subprocess.run(["docker", "exec", name, "rm", "-rf", smoke_dir], check=False)
+            subprocess.run(
+                ["docker", "exec", name, "python3", "-c",
+                 "import json,os,sys;p=os.path.expanduser('~/.kiro/crew/recent_projects.json');"
+                 "d=json.load(open(p)) if os.path.exists(p) else [];"
+                 "json.dump([x for x in d if x!=sys.argv[1]],open(p,'w'))", smoke_dir],
+                check=False,
+            )
+            step("7 clean-up", bool(gone) and all(g == 200 for g in gone), f"{folder} chats={gone}")
+        # No chat may point at a project directory that no longer exists.
+        projects = tab.js(
+            "(async()=>{const d=await (await fetch('/api/chat/slots')).json();const s=Array.isArray(d)?d:(d.slots||[]);"
+            "return s.map(x=>[x.key,x.project||''])})()"
+        ) or []
+        dangling = []
+        for key, proj in projects:
+            if proj and subprocess.run(["docker", "exec", name, "test", "-d", proj]).returncode != 0:
+                dangling.append(f"{key}:{proj}")
+        step("8 no chat points at a missing project directory", not dangling, ", ".join(dangling))
     finally:
         tab.close()
     failed = [r for r in results if not r[1]]

@@ -336,3 +336,20 @@ async def test_failed_aidlc_keeps_default_agent_empty(_workspace_root, monkeypat
         )
         body = await resp.json()
     assert body["default_agent"] == ""
+
+
+def test_aidlc_reply_language_pinned_once(tmp_path, monkeypatch) -> None:
+    mem = tmp_path / "aidlc" / "spaces" / "default" / "memory"
+    mem.mkdir(parents=True)
+    (mem / "project.md").write_text("# Project\n", encoding="utf-8")
+    monkeypatch.setenv(chat_folders.AIDLC_REPLY_LANGUAGE_ENV, "zh-CN")
+    chat_folders._pin_aidlc_reply_language(str(tmp_path))
+    chat_folders._pin_aidlc_reply_language(str(tmp_path))
+    text = (mem / "project.md").read_text(encoding="utf-8")
+    assert text.count("## Language") == 1 and "简体中文" in text
+    monkeypatch.delenv(chat_folders.AIDLC_REPLY_LANGUAGE_ENV)
+    other = tmp_path / "o" / "aidlc" / "spaces" / "default" / "memory"
+    other.mkdir(parents=True)
+    (other / "project.md").write_text("x", encoding="utf-8")
+    chat_folders._pin_aidlc_reply_language(str(tmp_path / "o"))
+    assert (other / "project.md").read_text(encoding="utf-8") == "x"

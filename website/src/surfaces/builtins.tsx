@@ -7,7 +7,7 @@
  * Order in this file = order in the rail (within each group). Add new
  * built-in surfaces here; do not add hardcoded badge logic to `App.tsx`.
  */
-import { MessageSquare, Bell, Component, CalendarDays, Settings, ClipboardCheck, Compass, Webhook, BookOpen, Link2, Library, MessageSquareText, Workflow, ScrollText, Bot } from 'lucide-react'
+import { LayoutGrid, MessageSquare, Bell, Component, CalendarDays, Settings, ClipboardCheck, Compass, Webhook, BookOpen, Link2, Library, MessageSquareText, Workflow, ScrollText, Bot } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { createSelector } from '@reduxjs/toolkit'
 import { KiroGhostMark } from '../components/KiroGhostMark'
@@ -34,6 +34,17 @@ const selectUnacknowledgedNotificationCount = createSelector(
 )
 
 // ── Main ───────────────────────────────────────────────────────────────────
+// AI Studio, the home page (`/` renders it too): new project + the project
+// (top-level folder) list. Local fork.
+registerBuiltinSurface({
+  navId: 'studio',
+  route: '/studio',
+  label: 'AI Studio',
+  labelKey: 'nav.studio',
+  icon: <LayoutGrid size={16} />,
+  group: 'Main',
+})
+
 registerBuiltinSurface({
   ...BUILTIN_SURFACE_NAV.chat,
   // Slot-bearing: default chat slots have surface === '' (or no mode set).

@@ -4492,7 +4492,9 @@
     "settings": "Settings",
     "task_runner": "Task Runner",
     "webhooks": "Webhooks",
-    "crew_members": "Crewmates"
+    "crew_members": "Crewmates",
+    "studio": "AI Studio",
+    "global_menu": "Global menu"
   },
   "pages": {
     "aidlc": {
