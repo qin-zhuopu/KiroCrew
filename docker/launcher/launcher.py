@@ -121,6 +121,19 @@ def healthy(uid: str) -> bool:
         return False
 
 
+async def refresh_token(uid: str, token: str) -> bool:
+    """Write the token into a running container: ~/.kiro/crew/iam_id_token (0600)
+    and jc env IAM_ID_TOKEN. Passed on stdin, so it never shows in argv here."""
+    p = await asyncio.create_subprocess_exec(
+        "docker", "exec", "-i", container(uid), "sh", "-c",
+        'umask 077; cat > ~/.kiro/crew/iam_id_token && chmod 600 ~/.kiro/crew/iam_id_token'
+        ' && { ! command -v jc >/dev/null || jc env set IAM_ID_TOKEN "$(cat ~/.kiro/crew/iam_id_token)" >/dev/null; }',
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+    )
+    await p.communicate(token.encode())
+    return p.returncode == 0
+
+
 async def state_of(uid: str) -> str:
     rc, out = await sh("docker", "inspect", "-f", "{{.State.Status}}", container(uid))
     return out if rc == 0 else "absent"
@@ -263,6 +276,10 @@ async def callback(request: web.Request) -> web.StreamResponse:
     if not ID_RE.match(uid):
         return web.Response(text="IAM 返回的工号格式不对", status=403)
     TOKENS[uid] = token
+    if await state_of(uid) == "running":
+        # An existing container gets this sign-in's token too (file + jc env);
+        # a new one gets it from the creation job.
+        await refresh_token(uid, token)
     resp = web.HTTPFound("/")
     resp.set_cookie(SESSION, sign(uid), max_age=12 * 3600, httponly=True, secure=True, samesite="Lax", path="/")
     resp.del_cookie(STATE, path="/callback")

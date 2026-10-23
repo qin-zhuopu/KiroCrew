@@ -261,6 +261,9 @@ BENIGN_SPAWNS: frozenset[str] = frozenset(
         # Fixed `aidlc config` argv (scope from a two-entry server map) in the
         # person's own new folder dir; person-only, before any agent runs there.
         "dashboard/chat_folders.py::_run_folder_aidlc",
+        # Fixed `jc env set IAM_ID_TOKEN <token>` after a verified owner sign-in;
+        # the token is the one just verified, never agent text.
+        "dashboard/handlers/auth_oidc.py::store_iam_token",
         # The spawn primitive for three fixed-argv kiro-cli one-shots
         # (`chat --list-models`, `whoami`, the `/usage` scrape). Every caller has
         # already wrapped the argv with sandbox.wrap_argv and cgroup_scope_argv

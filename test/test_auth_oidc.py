@@ -139,6 +139,8 @@ async def test_full_flow_exchanges_for_crew_token(oidc_env, monkeypatch) -> None
         return "CREWTOKEN"
 
     monkeypatch.setattr("kiro_crew.dashboard.token_auth.generate_token", _gen)
+    stored: list[str] = []
+    monkeypatch.setattr(auth_oidc, "store_iam_token", stored.append)
     async with TestClient(TestServer(_app())) as client:
         state = await _login(client)
         client.session.cookie_jar.update_cookies(
@@ -149,6 +151,10 @@ async def test_full_flow_exchanges_for_crew_token(oidc_env, monkeypatch) -> None
         assert resp.status == 302
         assert resp.headers["Location"] == f"{auth_oidc.FINISH_PATH}?token=CREWTOKEN&return=/chat"
         assert minted["user"] == "owner-user" and minted["extra"] == {"oidc_sub": "14409"}
+        assert (
+            stored == [_token(key).split(".")[0] + stored[0][len(_token(key).split(".")[0]) :]]
+            and len(stored) == 1
+        )
         # Single use: the same state cannot sign in twice.
         again = await client.get(url, headers=HOST, allow_redirects=False)
         assert again.status == 403
@@ -222,3 +228,16 @@ async def test_status_reports_auto_redirect(oidc_env, monkeypatch) -> None:
 def test_login_url_for_keeps_only_same_origin() -> None:
     assert auth_oidc.login_url_for("/chat?x=1") == auth_oidc.LOGIN_PATH + "?return=%2Fchat%3Fx%3D1"
     assert auth_oidc.login_url_for("//evil") == auth_oidc.LOGIN_PATH + "?return=%2F"
+
+
+def test_store_iam_token_writes_file_and_jc(tmp_path, monkeypatch) -> None:
+    import subprocess
+
+    monkeypatch.setattr("kiro_crew.config.paths.config_dir", lambda: tmp_path)
+    calls: list[list[str]] = []
+    monkeypatch.setattr("shutil.which", lambda n: "/usr/local/bin/jc")
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(argv))
+    auth_oidc.store_iam_token("eyJ.tok.sig")
+    f = tmp_path / "iam_id_token"
+    assert f.read_text() == "eyJ.tok.sig" and (f.stat().st_mode & 0o777) == 0o600
+    assert calls == [["/usr/local/bin/jc", "env", "set", "IAM_ID_TOKEN", "eyJ.tok.sig"]]

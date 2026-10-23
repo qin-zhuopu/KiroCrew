@@ -43,7 +43,7 @@ def cjk(text: str) -> int:
 
 
 def sh(*args: str) -> str:
-    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 class Tab:
@@ -192,7 +192,7 @@ def main() -> int:
         status, body = created if isinstance(created, list) else (0, {})
         listing = subprocess.run(
             ["docker", "exec", name, "sh", "-c", f"ls -a ~/workspaces/{folder}"],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8",
         ).stdout.split()
         step(
             "5 folder creates ~/workspaces/<name> with AI-DLC, default agent aidlc",
@@ -202,7 +202,7 @@ def main() -> int:
 
         scope = subprocess.run(
             ["docker", "exec", name, "sh", "-c", f"cd ~/workspaces/{folder} && aidlc config flags --show"],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8",
         ).stdout
         tab.goto(f"{base}/")
         tab.wait("!!document.querySelector('[data-testid=studio-project]')", 60)

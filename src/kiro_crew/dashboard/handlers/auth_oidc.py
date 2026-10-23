@@ -291,6 +291,46 @@ def verify_id_token(token: str, settings: OidcSettings) -> str:
     return sub.strip()
 
 
+IAM_TOKEN_FILE = "iam_id_token"
+JC_ENV_KEY = "IAM_ID_TOKEN"
+
+
+def store_iam_token(token: str) -> None:
+    """Keep the owner's latest IAM id token: ``<data home>/iam_id_token`` (0600)
+    and, when ``jc`` is installed, its encrypted env store as ``IAM_ID_TOKEN``.
+
+    Refreshed on every IAM sign-in, so tools reading it get a current token.
+    Best-effort: a failure is logged and never fails the sign-in.
+    """
+    import shutil
+    import subprocess
+
+    from kiro_crew.config.paths import config_dir
+
+    try:
+        path = config_dir() / IAM_TOKEN_FILE
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(token)
+        os.chmod(path, 0o600)
+    except OSError:
+        logger.warning("could not store the IAM id token", exc_info=True)
+    jc = shutil.which("jc")
+    if not jc:
+        return
+    try:
+        subprocess.run(
+            [jc, "env", "set", JC_ENV_KEY, token],
+            capture_output=True,
+            timeout=30,
+            check=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except (OSError, subprocess.SubprocessError):
+        logger.warning("could not store the IAM id token in jc env", exc_info=True)
+
+
 def oidc_login_available(request: web.Request) -> bool:
     return settings_from_env().enabled and bool(resolve_owner(request))
 
@@ -409,6 +449,7 @@ async def api_oidc_callback(request: web.Request) -> web.StreamResponse:
             "This account may not sign in here",
         )
 
+    await asyncio.to_thread(store_iam_token, token)
     from kiro_crew.dashboard.token_auth import MAX_SESSION_TTL_SECS, generate_token
 
     app_state = request.app.get("state")
