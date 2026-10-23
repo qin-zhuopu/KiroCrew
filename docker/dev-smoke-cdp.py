@@ -6,7 +6,7 @@
 Drives a real Chrome over CDP (its own new tab, closed at the end) against
 https://<prefix>-<id>.gb10.jereh-pe.cn and checks, in order:
 
-  1. sign-in link -> lands straight in a chat session, no first-run dialog
+  1. sign-in link -> lands on the AI Studio home, no first-run dialog
   2. left nav starts collapsed
   3. IAM sign-in is offered (owner read from the domain)
   4. a plain chat answers
@@ -111,10 +111,11 @@ def main() -> int:
     tab = Tab(a.cdp)
     try:
         tab.goto(f"{base}/?token={token}")
-        landed = tab.wait("location.pathname.startsWith('/chat') && !!document.querySelector('textarea')", 150)
+        landed = tab.wait("!!document.querySelector('[data-testid=studio-page]')", 150)
         dialog = tab.js("!!document.querySelector('[role=dialog]')")
-        step("1 lands in a chat session, no first-run dialog", landed and not dialog,
-             str(tab.js("location.pathname")))
+        topbar = tab.js("getComputedStyle(document.querySelector('header.topbar')||document.body).display")
+        step("1 lands on AI Studio, no first-run dialog, no desktop top bar",
+             landed and not dialog and topbar == "none", str(tab.js("location.pathname")))
         collapsed = tab.js(
             "[...document.querySelectorAll('button[aria-label]')]"
             ".some(b=>/Expand sidebar|展开侧边栏/.test(b.getAttribute('aria-label')))"
@@ -144,6 +145,13 @@ def main() -> int:
         step("4 plain chat answers", ok)
 
         folder = f"smoke-{int(time.time())}"
+        # 5a: New project on the Studio page opens the same name-only form.
+        tab.goto(f"{base}/")
+        tab.wait("!!document.querySelector('[data-testid=studio-new-project]')", 60)
+        tab.js("document.querySelector('[data-testid=studio-new-project]').click(),1")
+        form_ok = tab.wait("!!document.querySelector('[data-testid=folder-config-name]')", 15)
+        tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
+        step("5a Studio 'New project' opens the folder form", bool(form_ok))
         created = tab.js(
             "(async()=>{const r=await fetch('/api/chat/folders',{method:'POST',headers:{'Content-Type':'application/json'},"
             "body:JSON.stringify({name:%s,create_workspace_dir:true})});return [r.status,await r.json()]})()"
@@ -162,14 +170,19 @@ def main() -> int:
 
         fid = body.get("id", "")
         if fid:
-            tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
+            # Open it from the Studio project list: no chat yet -> a new one in it.
+            tab.goto(f"{base}/")
             clicked = tab.wait(
-                "(()=>{const b=[...document.querySelectorAll('button[aria-label]')].find(b=>"
-                "(b.getAttribute('aria-label')||'').includes(%s)&&/新建聊天|New chat/.test(b.getAttribute('aria-label')));"
-                "if(!b)return false;b.click();return true})()" % json.dumps(folder),
-                30,
+                "(()=>{const r=document.querySelector('[data-testid=studio-project][data-folder-id=%s]');"
+                "if(!r)return false;r.click();return true})()" % json.dumps(fid),
+                60,
             )
-            time.sleep(6)
+            tab.wait(
+                "location.pathname.startsWith('/chat') && !!new URLSearchParams(location.search).get('sid')"
+                " && !!document.querySelector('textarea')",
+                90,
+            )
+            time.sleep(4)
             made_chats.append(sid())
             before = tab.js(REPLIES) or 0
             tab.send_chat("/aidlc --doctor")
@@ -178,6 +191,17 @@ def main() -> int:
             hooks_off = "not running AI-DLC's hooks" in text
             step("6 aidlc agent answers in the folder, hooks running", clicked and answered and not hooks_off,
                  "hooks-off message seen" if hooks_off else "")
+            # Opening the project again goes back to that same (latest) chat.
+            first = made_chats[-1]
+            tab.goto(f"{base}/")
+            tab.wait(
+                "(()=>{const r=document.querySelector('[data-testid=studio-project][data-folder-id=%s]');"
+                "if(!r)return false;r.click();return true})()" % json.dumps(fid),
+                60,
+            )
+            tab.wait("!!new URLSearchParams(location.search).get('sid')", 30)
+            time.sleep(2)
+            step("6b reopening the project returns to its latest chat", sid() == first, f"{sid()} vs {first}")
             gone = [
                 tab.js("(async()=>(await fetch('/api/chat/slots/'+%s,{method:'DELETE'})).status)()" % json.dumps(k))
                 for k in dict.fromkeys(made_chats)

@@ -8807,6 +8807,14 @@
       "fresh_start_failed_queued": "Messages are still queued. Wait for them to finish, then try Fresh start again.",
       "fresh_start_failed_busy": "The crewmate is still working and didn't stop. Stop it first, then try Fresh start again.",
       "fresh_start_unsaved_fold": "It forgot this conversation and the messages are folded away, but the fold time wasn't saved. They unfold again after a reload."
+    },
+    "studioPage": {
+      "title": "AI Studio",
+      "new_project": "New project",
+      "empty": "No projects yet. Create one to get started.",
+      "opening": "Opening…",
+      "no_chat_yet": "No chat yet",
+      "open_failed": "Could not open the project."
     }
   },
   "privacyDisclosure": {

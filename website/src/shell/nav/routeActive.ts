@@ -4,7 +4,7 @@ import { useMemo } from 'react'
  *  single-bar header variant and the shell nav drawer's swipe gate -- and a
  *  drift between two spellings is exactly how "two drawers for one gesture"
  *  would come back. */
-export const isChatRoute = (pathname: string) => pathname === '/chat' || pathname.startsWith('/chat/') || pathname === '/'
+export const isChatRoute = (pathname: string) => pathname === '/chat' || pathname.startsWith('/chat/') // '/' is the AI Studio home page
 
 /**
  * Which rail row is lit, derived from the URL: the Apps namespace split between

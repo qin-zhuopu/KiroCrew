@@ -18309,6 +18309,14 @@
     "layoutEditorHarness": {
       "title": "布局编辑器测试台",
       "reset": "重置布局"
+    },
+    "studioPage": {
+      "title": "AI Studio",
+      "new_project": "新建项目",
+      "empty": "还没有项目，新建一个开始吧。",
+      "opening": "正在打开…",
+      "no_chat_yet": "还没有会话",
+      "open_failed": "打开项目失败。"
     }
   },
   "privacyDisclosure": {

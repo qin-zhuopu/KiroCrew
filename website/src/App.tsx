@@ -79,6 +79,7 @@ import AskAgentButton from './components/AskAgentButton'
 import AppIcon from './components/AppIcon'
 import { Lightbox } from './components/MarkdownRenderer'
 const SessionsPage = lazy(() => import('./pages/SessionsPage'))
+const StudioPage = lazy(() => import('./pages/StudioPage'))
 import { useNotificationSheet, NotificationSheet } from './shell/notifications/notificationSheet'
 import LogsPage from './pages/LogsPage'
 // Lazy: /members is a standalone surface not needed at startup, and the main
@@ -2860,6 +2861,9 @@ export default function App() {
           <GuideProvider>
           <Suspense fallback={null}><GuideLayer /></Suspense>
           <Routes>
+            {/* Home: AI Studio (new project + project list), also at /studio. */}
+            <Route path="/" element={<ErrorBoundary><Suspense fallback={null}><StudioPage /></Suspense></ErrorBoundary>} />
+            <Route path="/studio" element={<ErrorBoundary><Suspense fallback={null}><StudioPage /></Suspense></ErrorBoundary>} />
             <Route path="/chat/:slug?" element={<ErrorBoundary><ChatPage /></ErrorBoundary>} />
             <Route path="/orchestrated/:slug?" element={<OrchestratedRedirect />} />
             <Route path="/notifications" element={<ErrorBoundary><NotificationsPage /></ErrorBoundary>} />
