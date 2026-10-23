@@ -1,5 +1,11 @@
-# Build context for docker/Dockerfile.base: only the package list.
+# Build context for docker/Dockerfile.base: the package lists and the local
+# caches of the pinned third-party tools (Node.js, Playwright + browsers).
 *
 !docker
 docker/*
 !docker/apt-packages.txt
+!docker/browser-packages.txt
+!dist
+dist/*
+!dist/node-cache
+!dist/playwright-cache

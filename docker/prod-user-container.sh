@@ -23,9 +23,6 @@ PORT=5476
 BASE_ENV="$HOME/.kirocrew-docker-dev.env"
 ENV_FILE="$HOME/.kirocrew-docker-prod-$ID.env"
 MODEL_DIR="$HOME/.semantic_search/models/all-MiniLM-L6-v2"
-# jc (jereh-cli): the host checkout, read-only, run with the image's node. Its
-# state (~/.jereh-cli) lives on the user's volume, never the host's.
-JC_DIR="${KIROCREW_DEV_JC:-$HOME/repo/jc/jereh-cli}"
 
 if docker inspect "$NAME" >/dev/null 2>&1; then
     echo "$NAME already exists; leaving it. https://$DOMAIN/"; exit 0
@@ -45,9 +42,7 @@ chmod 600 "$ENV_FILE"
 
 docker run -d --name "$NAME" --init --restart unless-stopped --network webproxy \
     --security-opt apparmor=unconfined --security-opt "seccomp=$R/docker/seccomp/kirocrew-seccomp.json" \
-    --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" -v "$JC_DIR:/opt/jereh-cli:ro" "$IMAGE" >/dev/null
-docker exec -u root "$NAME" sh -c 'for n in jc jereh jereh-cli; do printf "#!/bin/sh\nexec node /opt/jereh-cli/jereh-cli.js \"\$@\"\n" > /usr/local/bin/$n; chmod 755 /usr/local/bin/$n; done'
-echo "installed jc (jereh-cli) from the host checkout"
+    --env-file "$ENV_FILE" -v "$VOL:/home/kirocrew" "$IMAGE" >/dev/null
 # The dashboard terminal starts a LOGIN shell, and /etc/profile resets PATH,
 # dropping the image's /opt/aidlc/bin: link aidlc where that PATH looks.
 docker exec -u root "$NAME" sh -c 'command -v aidlc >/dev/null && ln -sf "$(command -v aidlc)" /usr/local/bin/aidlc' || true

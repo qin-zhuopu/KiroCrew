@@ -43,5 +43,4 @@ m.REPLIES                         # 页面上已完成的助手回复数（js �
   `docker build -f docker/Dockerfile.localdev -t kirocrew:prod-<sha> .`
 - 起容器：`docker/prod-user-container.sh <工号> kirocrew:prod-<sha>`；验收：`docker/dev-smoke-cdp.py <工号> --prefix aicoding --container kirocrew-prod-<工号>`。
 - 升级：出新镜像后 `docker rm -f kirocrew-prod-<工号>` 再跑起容器脚本（**不删数据盘**，数据保留）。
-- 生产镜像 = 打出的基础镜像 + `docker/Dockerfile.prod-extras`（aidlc 最新版并链到 /usr/local/bin、Playwright CLI + Chromium + 系统库）。
-  Chromium/ffmpeg 包从国内镜像 npmmirror 下好放 `dist/playwright-cache/builds/...`（不入库），构建时本地起 http 服务喂给 `playwright install`。
+- 镜像分层：底层 `docker/Dockerfile.base`（apt、Node、Playwright+Chromium，全本地缓存，`docker/build-dev-base.sh` 推送）→ `docker/Dockerfile.localdev`（kiro-cli、wheel、jc@dev 与 aidlc 每次装最新）。详见 `docs/pitfall-notes/20261023-203000-prod-images-and-user-containers.md`。

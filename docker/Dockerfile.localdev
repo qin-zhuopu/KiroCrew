@@ -121,8 +121,10 @@ ARG VCS_REF=unknown
 # step below fails the build if the cached bytes are a different version.
 ARG KIRO_CLI_VERSION=2.33.1
 ARG NODE_VERSION=24.22.1
-ARG AIDLC_VERSION=2.11.1-jereh.27
-ARG JEREH_CLI_VERSION=1.0.36-dev.8
+ARG AIDLC_INSTALL_URL=https://minio-api.jereh.cn/base/citizen/aidlc/install.sh
+# Our own components install their NEWEST release on every build: jc from the
+# `dev` dist-tag (newer than `latest` on Nexus), aidlc from its installer.
+ARG JEREH_CLI_VERSION=dev
 # npm registry for jereh-cli: the intranet Nexus npm group.
 ARG NPM_REGISTRY=https://nexus.jereh.cn/repository/npm-public/
 
@@ -138,7 +140,6 @@ LABEL org.opencontainers.image.source="${SOURCE_REPO_URL}" \
       org.opencontainers.image.revision="${VCS_REF}" \
       dev.kirocrew.kiro-cli.version="${KIRO_CLI_VERSION}" \
       dev.kirocrew.node.version="${NODE_VERSION}" \
-      dev.kirocrew.aidlc.version="${AIDLC_VERSION}" \
       dev.kirocrew.jereh-cli.version="${JEREH_CLI_VERSION}"
 
 # kiro-cli — the agent runtime KiroCrew drives over ACP; chat sessions
@@ -235,6 +236,9 @@ RUN set -eux; \
 RUN useradd --create-home --uid 1000 --shell /bin/bash kirocrew \
     && install -d -o kirocrew -g kirocrew /opt/aidlc
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/kirocrew-entrypoint
+# The dashboard terminal runs a LOGIN shell; /etc/profile resets PATH and drops
+# /opt/aidlc/bin, so aidlc is also linked where that PATH looks.
+RUN ln -sf /opt/aidlc/bin/aidlc /usr/local/bin/aidlc
 USER kirocrew
 WORKDIR /home/kirocrew
 
@@ -252,12 +256,8 @@ ENV AIDLC_BIN_DIR=/opt/aidlc/bin \
 # are checked. The published releases list linux-arm64 and windows-x64 only, so
 # an amd64 build needs an aidlc release that includes linux-x64; a binary built
 # separately cannot be slipped in.
-RUN --mount=type=bind,source=dist/aidlc-cache,target=/tmp/aidlc-cache \
-    set -eux; \
-    case "${TARGETARCH}" in amd64) BIN=aidlc-linux-x64 ;; arm64) BIN=aidlc-linux-arm64 ;; \
-        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; esac; \
-    grep -q "  $BIN\$" /tmp/aidlc-cache/checksums.txt || { echo "aidlc ${AIDLC_VERSION} has no $BIN in its release; publish one that includes it" >&2; exit 1; }; \
-    sh /tmp/aidlc-cache/install.sh --from /tmp/aidlc-cache --version "${AIDLC_VERSION}" --yes --quiet; \
+RUN set -eux; \
+    curl -fsSL "${AIDLC_INSTALL_URL}" | sh -s -- --yes --quiet; \
     aidlc --version
 
 # Container networking: published ports map to the bridge interface, so the

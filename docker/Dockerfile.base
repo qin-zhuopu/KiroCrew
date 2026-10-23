@@ -20,6 +20,7 @@ ARG APT_MIRROR=mirrors.aliyun.com
 ARG APT_PROXY=
 
 RUN --mount=type=bind,source=docker/apt-packages.txt,target=/tmp/apt-packages.txt \
+    --mount=type=bind,source=docker/browser-packages.txt,target=/tmp/browser-packages.txt \
     set -eux; \
     for f in /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list; do \
         [ -f "$f" ] && sed -i "s|deb.debian.org|${APT_MIRROR}|g" "$f"; \
@@ -28,6 +29,30 @@ RUN --mount=type=bind,source=docker/apt-packages.txt,target=/tmp/apt-packages.tx
         printf 'Acquire::http::Proxy "%s";\nAcquire::https::Proxy "%s";\n' "${APT_PROXY}" "${APT_PROXY}" > /etc/apt/apt.conf.d/99build-proxy; \
     fi; \
     apt-get update; \
-    apt-get install -y --no-install-recommends $(grep -vE '^\s*(#|$)' /tmp/apt-packages.txt); \
+    apt-get install -y --no-install-recommends $(grep -vhE '^\s*(#|$)' /tmp/apt-packages.txt /tmp/browser-packages.txt); \
     rm -f /etc/apt/apt.conf.d/99build-proxy; \
     rm -rf /var/lib/apt/lists/*
+
+# Third-party, version-pinned, from local caches (no network): Node.js, the
+# Playwright CLI and the browsers it drives, for end-to-end tests. Our own
+# components (aidlc, jc) are NOT here: every image build installs their latest.
+ARG TARGETARCH
+ARG NODE_VERSION=24.22.1
+# dist/playwright-cache/playwright-cli-<ver>.tgz = the installed @playwright/cli
+# tree (npm install from registry.npmmirror.com, packed), plus builds/ = browser zips.
+ARG PLAYWRIGHT_CLI_VERSION=0.1.21
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN --mount=type=bind,source=dist/node-cache,target=/tmp/node-cache \
+    set -eux; case "${TARGETARCH}" in amd64) A=x64 ;; arm64) A=arm64 ;; *) exit 1 ;; esac; \
+    TAR="node-v${NODE_VERSION}-linux-${A}.tar.xz"; (cd /tmp/node-cache && sha256sum -c "${TAR}.sha256"); \
+    tar -xJf "/tmp/node-cache/${TAR}" -C /usr/local --strip-components=1 \
+        --exclude='*/CHANGELOG.md' --exclude='*/LICENSE' --exclude='*/README.md' --exclude='*/include'; \
+    [ "$(node --version)" = "v${NODE_VERSION}" ]
+RUN --mount=type=bind,source=dist/playwright-cache,target=/tmp/pw \
+    set -eux; mkdir -p /usr/local/lib/node_modules; \
+    tar xzf "/tmp/pw/playwright-cli-${PLAYWRIGHT_CLI_VERSION}.tgz" -C /usr/local/lib/node_modules; \
+    ln -sf ../lib/node_modules/@playwright/cli/playwright-cli.js /usr/local/bin/playwright-cli; \
+    cd /tmp/pw && (python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &); sleep 1; \
+    cd /usr/local/lib/node_modules/@playwright/cli/node_modules/playwright-core; \
+    PLAYWRIGHT_DOWNLOAD_HOST=http://127.0.0.1:8765 node cli.js install chromium; \
+    chmod -R a+rX /opt/ms-playwright; command -v playwright-cli

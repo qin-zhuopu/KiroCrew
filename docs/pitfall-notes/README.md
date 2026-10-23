@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261023-203000 生产镜像、入口服务与用户容器](20261023-203000-prod-images-and-user-containers.md) — 镜像分层与离线缓存、自研组件每次装最新、网页终端找不到 aidlc、Kiro key/IAM 凭证怎么进容器、升级生产容器。
 - [20261023-083000 每人一个开发容器的坑](20261023-083000-per-user-dev-containers.md) — 开发模式 service worker 导致页面加载失败、首启设置挤掉沙箱设置、共用 Vite 缓存、默认设置放哪、认工号、容器里的 aidlc/jc。
 - [20261022-180000 IAM 登录回来没写 cookie](20261022-180000-oidc-signin-cookie-not-set.md)
 - [20261022-171500 KAS 项目级助手与工作区 hooks](20261022-171500-kas-project-agent-and-workspace-hooks.md)
