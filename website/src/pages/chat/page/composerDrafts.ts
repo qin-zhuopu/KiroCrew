@@ -127,6 +127,8 @@ interface ComposerDraftLifecycleOptions {
   setPrefillHint: Dispatch<SetStateAction<boolean>>
   setActionError: Dispatch<SetStateAction<{ title?: string; message: string; preserveOnSwitch?: boolean } | null>>
   updateHistoryQuery: (text: string) => void
+  /** A prefill seeded with `autoSend: true` is sent as soon as it lands. */
+  onAutoSend?: (text: string) => void
 }
 
 /**
@@ -151,6 +153,7 @@ export function useComposerDraftLifecycle({
   setPrefillHint,
   setActionError,
   updateHistoryQuery,
+  onAutoSend,
 }: ComposerDraftLifecycleOptions) {
   const { drafts, fileDrafts, pasteDrafts, sessionRefDrafts, pickedFileTokens, saveDraftsTimer, saveDraftsDebounced, flushDrafts } = stores
   const {
@@ -273,7 +276,7 @@ export function useComposerDraftLifecycle({
     let seeded = false
     if (raw) {
       try {
-        const { slotKey, prompt, ts } = JSON.parse(raw)
+        const { slotKey, prompt, ts, autoSend } = JSON.parse(raw)
         if (Date.now() - (ts ?? 0) > 30_000) { sessionStorage.removeItem(PREFILL_STORAGE_KEY); restoreInput(draftFallback) }
         else if (slotKey === activeSlot) {
           sessionStorage.removeItem(PREFILL_STORAGE_KEY)
@@ -285,8 +288,14 @@ export function useComposerDraftLifecycle({
           // composer from its ~6-line typing cap to the prefill cap. Without it a
           // hand-off's error report (13+ lines) sat in a 140px box showing only its
           // tail, and nothing on the page said the composer had been seeded at all.
-          raisePrefillHint()
-          seeded = true
+          if (autoSend === true && onAutoSend && typeof prompt === 'string' && prompt) {
+            // Sent, not seeded: the composer stays empty (or keeps what was typed).
+            restoreInput(carried ?? '')
+            onAutoSend(prompt)
+          } else {
+            raisePrefillHint()
+            seeded = true
+          }
         }
         else { restoreInput(draftFallback) }
       } catch { sessionStorage.removeItem(PREFILL_STORAGE_KEY); restoreInput(draftFallback) }

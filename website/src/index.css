@@ -4126,3 +4126,9 @@ html[data-font-family="opendyslexic"] .nav-item {
   [data-testid="dashboard-shell"] header.topbar > :not([data-testid="global-nav"]) { display: none; }
   [data-testid="global-nav"] { display: flex; }
 }
+
+/* Local fork: no main nav rail on desktop; AI Studio's global menu in the top bar
+   and its project list are the navigation. */
+@media (min-width: 768px) {
+  [data-testid="dashboard-shell"] > nav.focus-chrome-rail { display: none; }
+}

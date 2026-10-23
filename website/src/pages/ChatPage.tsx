@@ -224,6 +224,10 @@ function StableChatInput(props: React.ComponentProps<typeof ChatInput>) {
 }
 
 
+/** Local fork: one project = one chat. No session sidebar (nor its toggle);
+ *  the project list on the AI Studio page is how a person moves between chats. */
+const ONE_CHAT_PER_PROJECT = true
+
 export default function ChatPage({ mode, embedded, embedMode, popout, noUrlSync }: { mode?: string; embedded?: boolean; embedMode?: 'chat' | 'sessions'; popout?: boolean; noUrlSync?: boolean } = {}) {
   const {
     dispatch, moveSlotToFolder, navigate, navigationType, location, queryClient, provider, deleteTerminalSessionRef, searchParams, setSearchParams, isMobile, isTouch, topbarSlot, topbarTrailSlot,
@@ -548,6 +552,7 @@ export default function ChatPage({ mode, embedded, embedMode, popout, noUrlSync 
     setPrefillHint,
     setActionError,
     updateHistoryQuery,
+    onAutoSend: text => { autoSendRef.current = text; setAutoSendTick(t => t + 1) },
   })
   const { rect: agentBtnRect, anchorTo: anchorAgentBtn } = useAnchoredTriggerRect(agentDropdown)
   const [projectPickerOpen, setProjectPickerOpen] = useState(false)
@@ -893,6 +898,15 @@ export default function ChatPage({ mode, embedded, embedMode, popout, noUrlSync 
   } = useAppPanelReveal({
     dispatch, activeSlot, boundStore, search, tabsCtlRef,
   })
+  // Local fork: every chat opens with the activity panel on its Files tab
+  // (once per chat per page load; closing it afterwards is respected).
+  const filesOpenedFor = useRef(new Set<string>())
+  useEffect(() => {
+    if (!ONE_CHAT_PER_PROJECT || isMobile || embedMode || !activeSlot || filesOpenedFor.current.has(activeSlot)) return
+    filesOpenedFor.current.add(activeSlot)
+    dispatch(openActivityPanel())
+    tabsCtlRef.current.openView('files')
+  }, [activeSlot, isMobile, embedMode, dispatch])
   // `@`-mentions of files and folders and the file chips they stage.
   // The composer's polite status line for an attachment the reconciliation
   // changed on its own (#14597). `nonce` advances on every announcement so the
@@ -1362,7 +1376,7 @@ export default function ChatPage({ mode, embedded, embedMode, popout, noUrlSync 
           mode, morphTarget below). Desktop, non-embed, with sessions only.
           While collapsed, hovering it opens the recents flyout below; clicking
           hands that flyout's rect to the drawer so the panel grows out of it. */}
-      {!isMobile && embedMode !== 'chat' && embedMode !== 'sessions' && filteredSlots.length > 0 && (
+      {!ONE_CHAT_PER_PROJECT && !isMobile && embedMode !== 'chat' && embedMode !== 'sessions' && filteredSlots.length > 0 && (
         <button
           type="button"
           onClick={() => expandSidebar(flyout.open)}

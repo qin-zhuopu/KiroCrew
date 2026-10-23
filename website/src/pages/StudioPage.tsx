@@ -146,11 +146,15 @@ export default function StudioPage() {
             // type and the description already typed, ready to send.
             const slot = await dispatch(createSlot({ folder_id: folder.id, agent: folder.default_agent || undefined })).unwrap()
             if (slot?.key) {
-              const cmd = draft.projectType === 'app' ? '/aidlc-citizen-full' : '/aidlc-citizen-prototype'
+              // /aidlc-<the project's scope>: read back live from the project, the
+              // one source of its type; the requested type is the fallback.
+              const fresh = (await api.chatFolders() as ChatFolder[]).find(f => f.id === folder.id)
+              const scope = fresh?.project_scope || (draft.projectType === 'app' ? 'citizen-full' : 'citizen-prototype')
+              const cmd = `/aidlc-${scope}`
               // The chat page's own prefill hand-off: seeds the composer when THIS
               // slot activates (a Redux pendingInput would land in the old slot).
               const prompt = `${cmd} ${draft.description ?? ''}`.trim()
-              try { sessionStorage.setItem(PREFILL_STORAGE_KEY, JSON.stringify({ slotKey: slot.key, prompt, ts: Date.now() })) } catch { /* ignore */ }
+              try { sessionStorage.setItem(PREFILL_STORAGE_KEY, JSON.stringify({ slotKey: slot.key, prompt, ts: Date.now(), autoSend: true })) } catch { /* ignore */ }
               navigate(`/chat?sid=${encodeURIComponent(slot.key)}`)
             }
           }}
