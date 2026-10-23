@@ -16,6 +16,12 @@ set -eu
 DEFAULTS_MARK="$HOME/.kiro/crew/.dev-defaults-applied"
 if [ ! -f "$DEFAULTS_MARK" ]; then
     mkdir -p "$(dirname "$DEFAULTS_MARK")"
+    # Writing config.json here makes the image entrypoint skip ITS first-run
+    # sandbox seed (it only seeds an absent file), so carry that seed too.
+    if [ "${KIROCREW_ALLOW_UNSANDBOXED:-}" = "1" ]; then
+        kirocrew config set agent.sandbox auto
+        kirocrew config set agent.sandbox_allow_unsandboxed_exec true
+    fi
     kirocrew config set dashboard.tips_enabled false
     kirocrew config set agent.dangerously_skip_permissions true
     kirocrew config set agent.acp_backend kas

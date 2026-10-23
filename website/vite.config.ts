@@ -757,6 +757,9 @@ export default defineConfig({
   // `editionExtensionPlugin()` precedes `tailwindcss()` on purpose: both run
   // `enforce: 'pre'` transforms, and the edition `@source` must be spliced into
   // index.css before Tailwind compiles it (see the plugin's `transform`).
+  // Several dev containers can share one mounted checkout; each gives Vite its
+  // own dependency cache so their pre-bundles never overwrite one another.
+  ...(process.env.KIROCREW_VITE_CACHE_DIR ? { cacheDir: process.env.KIROCREW_VITE_CACHE_DIR } : {}),
   plugins: [
     // Before react(): it stamps JSX source text (see scripts/lib/ui-auto-stamp.mjs).
     uiAutoStampPlugin({
