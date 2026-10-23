@@ -100,6 +100,14 @@ self.addEventListener('fetch', e => {
   // re-claim it. The name is checked by presence, not value: an empty or stale
   // token is still the gateway's to judge.
   if (url.searchParams.has('token')) return
+  // Vite DEV-server module graph (source modules, pre-bundled deps, the HMR
+  // client). Only a dev server serves these; a production build has none. Left
+  // to the network-first branch below, ANY transient failure of one of them
+  // (Vite restarting or still pre-bundling on a cold container) became
+  // Response.error() -- net::ERR_FAILED on the module, a dead module graph, and
+  // the boot-failure panel naming /src/main.tsx -- while the same URL answered
+  // 200 to curl. The browser's own fetch already does all that is wanted here.
+  if (/^\/(src|@vite|@fs|@id|@react-refresh|node_modules)(\/|$)/.test(url.pathname)) return
   // Core API
   if (url.pathname.startsWith('/api')) return
   // Single-use sandboxed documents for artifact/widget iframes. Two reasons this

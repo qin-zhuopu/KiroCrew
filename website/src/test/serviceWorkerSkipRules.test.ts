@@ -66,6 +66,15 @@ describe('service worker skip rules', () => {
     expect(intercepts('/artifacts')).toBe(true)
   })
 
+  it('leaves the Vite dev-server module graph to the browser', () => {
+    // A transient dev-server failure here used to become Response.error() and
+    // kill the whole module graph (boot panel on /src/main.tsx).
+    for (const p of ['/src/main.tsx', '/@vite/client', '/@fs/x/deps/react.js', '/@id/x', '/@react-refresh', '/node_modules/.vite/deps/a.js']) {
+      expect(intercepts(p, 'no-cors')).toBe(false)
+    }
+    expect(intercepts('/srcfoo', 'navigate')).toBe(true)
+  })
+
   it('leaves the API and app backends to the browser', () => {
     expect(intercepts('/api/artifacts')).toBe(false)
     expect(intercepts('/apps/dev-fleet/api/state')).toBe(false)

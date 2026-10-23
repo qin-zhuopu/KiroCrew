@@ -203,6 +203,21 @@
         // reads, and `display` is what actually paints. The tag ships without an
         // inline `display` precisely so `hidden` is not overridden there, which
         // means unhiding has to supply it here.
+        // Retry ONCE on our own before asking: the retry (drop the worker and
+        // CacheStorage, refetch the failed file past the HTTP cache, reload) is
+        // what a reader would press anyway, and it is safe to run unprompted.
+        // A per-tab stamp bounds it to one attempt a minute, so a page that is
+        // really broken shows the panel on the second failure instead of
+        // reloading forever.
+        var autoRetry = document.getElementById('boot-failure-retry');
+        try {
+          var lastAuto = Number(sessionStorage.getItem('kc-boot-auto-retry') || 0);
+          if (autoRetry && Date.now() - lastAuto > 60000) {
+            sessionStorage.setItem('kc-boot-auto-retry', String(Date.now()));
+            autoRetry.click();
+            return;
+          }
+        } catch (err) {}
         panel.hidden = false;
         try { panel.style.display = 'flex'; } catch (err) {}
         var retry = document.getElementById('boot-failure-retry');
