@@ -439,79 +439,10 @@ prefix the build with `DOCKER_BUILDKIT=1`.
 
 ### Intranet build (Jereh)
 
-`docker/Dockerfile.localdev` is the intranet-mirror sibling of
-`docker/Dockerfile`. It behaves identically but pulls every network input from
-the Jereh intranet instead of public sources, and each input is a
-`--build-arg` so a plain build needs no public egress:
-
-| Build arg | Default | What it is |
-|-----------|---------|------------|
-| `BASE_IMAGE` | `harbor.jereh.cn/base/kirocrew-dev-base:3.12-trixie-<arch>-<BASE_TAG_DATE>` | Prebuilt base: python 3.12-slim-trixie plus the Debian packages in `docker/apt-packages.txt` |
-| `BASE_TAG_DATE` | the date of the current base push | Picks which base image build to use |
-| `APT_UPDATE` | `0` | `0` runs no apt at all; `1` reinstalls `docker/apt-packages.txt` on top of the base |
-| `PIP_INDEX_URL` | `https://nexus.jereh.cn/repository/pypi-public/simple/` | pip package index (Nexus pypi-public group) |
-| `PIP_TRUSTED_HOST` | `nexus.jereh.cn` | Trusted host for pip |
-| `APT_MIRROR` | `mirrors.aliyun.com` | apt mirror substituted for `deb.debian.org`; used only when apt runs |
-
-#### The base image
-
-Installing the Debian packages is the slow part of a from-scratch build: the
-mirror serves 40 to 150 KB/s, so the step took 4.5 to 14 minutes when
-measured. `docker/Dockerfile.base` does it once and
-`docker/build-dev-base.sh` pushes the result to Harbor under a dated tag and a
-moving tag (`3.12-trixie-<arch>-<YYYYMMDD>` and `3.12-trixie-<arch>`). The
-localdev build starts from it and skips apt, which took a from-scratch build
-from 347 s to 73 s.
-
-Rebuild the base when `docker/apt-packages.txt` changes or to pick up Debian
-security updates, then set `BASE_TAG_DATE` in `docker/Dockerfile.localdev` to
-the new date. For a one-off package refresh without a new base, build the app
-image with `--build-arg APT_UPDATE=1`. Starting from a plain python image also
-needs `APT_UPDATE=1`; without it the build stops and names the missing tool.
-
-It also copies kiro-cli, Node.js and aidlc from a local cache in `dist/`
-instead of downloading them during the build, and installs jereh-cli (`jc`)
-from the Nexus npm group. The locked versions live in `docker/versions.env`
-and are repeated as build args in the Dockerfile; each install step fails the
-build when the cached file is a different version.
-
-| Tool | Locked in | Cached by `cache-build-deps.sh` from |
-|------|-----------|--------------------------------------|
-| kiro-cli | `KIRO_CLI_VERSION` | AWS release manifest (through the proxy), sha256-checked → `dist/kirocli-bin/` |
-| Node.js | `NODE_VERSION` | aliyun `nodejs-release` mirror, sha256-checked → `dist/node-cache/` |
-| aidlc | `AIDLC_VERSION` | intranet MinIO, sha256-checked → `dist/aidlc-cache/` |
-| jereh-cli | `JEREH_CLI_VERSION` | not cached; installed from `NPM_REGISTRY` (Nexus) at build time |
-
-```
-make wheel                                   # builds dist/kirocrew-*.whl
-docker/cache-build-deps.sh                   # fills dist/ with the locked versions
-DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev -t kirocrew:dev .
-```
-
-To move to a new upstream release, change the version in
-`docker/versions.env`, run `docker/cache-build-deps.sh` (it refuses a kiro-cli
-pin that is not the current AWS release), check the result, then update the
-matching `ARG` in `docker/Dockerfile.localdev` and rebuild. aidlc goes to
-`/opt/aidlc` and the other tools to `/usr/local`, outside the
-`/home/kirocrew` volume, so an existing volume never hides them. `jc env set`
-stores its values under `~/.jereh-cli` in the volume, so they survive a
-container restart.
-
-Override any mirror, e.g. once Nexus gains a Debian apt proxy, or to fall back
-to public sources:
-
-```
-DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile.localdev \
-  --build-arg BASE_IMAGE=python:3.12-slim-trixie \
-  --build-arg APT_UPDATE=1 \
-  --build-arg APT_MIRROR=nexus.jereh.cn/repository/<debian-proxy> \
-  -t kirocrew:dev .
-```
-
-> Nexus has no Debian proxy today (its only apt proxy, `apt-aliyun`, mirrors
-> Ubuntu, and the base image is Debian trixie), so `APT_MIRROR` defaults to
-> the aliyun public mirror rather than a Nexus path. Everything else resolves
-> on the intranet.
+Building and running the image on the Jereh intranet (Harbor and Nexus mirrors,
+the prebuilt apt base, the locked kiro-cli / Node.js / aidlc / jereh-cli
+cache, and every pitfall met so far) is covered in
+[docker-intranet-build.md](docker-intranet-build.md).
 
 ## Troubleshooting
 
