@@ -53,24 +53,49 @@
       "name": "Intent Capture & Framing", "phase": "ideation",
       "progress": "in-progress",   // not-started | in-progress | completed | awaiting-approval | revising （来自 state 的 [ ]/[-]/[x]/[?]/[R]）
       "docs": [
-        { "artifact": "intent-statement",         "path": "/abs/.../ideation/intent-capture/intent-statement.md",         "present": false, "mtime": null },
-        { "artifact": "intent-capture-questions", "path": "/abs/.../ideation/intent-capture/intent-capture-questions.md", "present": true,  "mtime": 1769500000 }
+        { "artifact": "intent-statement",         "path": "/abs/.../intent-statement.md",         "present": false, "mtime": null,       "kind": "doc",       "answered": null },
+        { "artifact": "intent-capture-questions", "path": "/abs/.../intent-capture-questions.md", "present": true,  "mtime": 1769500000, "kind": "questions", "answered": false }
       ]
     }
-  ]
+  ],
+  "focus": "/abs/.../ideation/intent-capture/intent-capture-questions.md"  // 优先级机制算出的"该激活的页签"；可为 null
 }
 ```
-- 文档行界面**显示 `artifact`（逻辑名）**；`path` 仅用于打开文件、算 latest/高亮。
-- `progress` 顺带带上（来自 state 的 checkbox 状态），当前阶段高亮用 `currentStage`，`progress` 可供日后做阶段进度条，非本期必须渲染。
-- `status != "ok"` 时 `stages` 空、`currentStage`/`latest` null。
+- 文档行界面**显示 `artifact`（逻辑名）**；`path` 仅用于打开文件、算 latest/focus/高亮。
+- `kind`：`"questions"`（逻辑名以 `-questions` 结尾的提问文件）或 `"doc"`（其余）。界面给 `questions` 换图标+强化样式以提升关注度。
+- `answered`：仅 `kind=="questions"` 且 `present` 时有意义——`true`=所有 `[Answer]:` 都已填，`false`=还有空白答案；其余情况为 `null`。
+- `focus`：**独立优先级机制**算出的"当前该作为激活页签打开的文件"（见 §1.4）。前端跟随它，取代原先直接用 `latest`。
+- `progress` 顺带带上（来自 state 的 checkbox 状态），当前阶段高亮用 `currentStage`。
+- `status != "ok"` 时 `stages` 空、`currentStage`/`latest`/`focus` null。
 
 ### 1.2 值对象
 - StageNumber / StageSlug / PhaseName / ArtifactName（逻辑名）。
 - `StageProgress`：`not-started|in-progress|completed|awaiting-approval|revising`（state checkbox → 枚举）。
-- `AssetDoc = { artifact, path, present, mtime }`：present/mtime 是装配时刻快照（非持久权威态，重算替换）。
+- `DocKind`：`questions | doc`。
+- `AssetDoc = { artifact, path, present, mtime, kind, answered }`：present/mtime/answered 是装配时刻快照（非持久权威态，重算替换）。
 
 ### 1.3 实体
 无带生命周期的实体：装配是一次性只读查询，每次重算整棵树替换。
+
+### 1.4 独立优先级机制（focus）——可维护的核心设计
+
+用户要求"要有个独立的机制来计算优先级，方便日常维护"。因此把"该打开哪个文件"抽成一个**独立、纯函数、有显式优先级阶梯**的模块 `focus_priority`，而不是散落在装配或前端里。
+
+**优先级阶梯**（从高到低，第一个命中的类别里再按次级键选一个）：
+
+| 级别 | 类别 | 命中条件 | 同类多个时的次级选择 |
+|---|---|---|---|
+| P1 | **有未答问题的 questions 文件** | `kind=="questions" && present && answered==false` | 取 `mtime` 最新的那个 |
+| P2 | **最新更新的已生成文件** | `present==true`（任意 kind） | 取 `mtime` 最新的那个（即原 `latest`） |
+| （无） | 没有任何 present 文件 | — | `focus = null` |
+
+- **可维护性设计**：阶梯是一张**数据表**（有序的"类别谓词 + 次级排序键"列表），`focus_priority(docs)` 按表逐级 `filter`，第一个非空类别里用其次级键取 `max`。加/改/调序一个优先级 = 改这张表一行，不碰装配、不碰前端。每一级都有独立单测。
+- 与 `latest` 的关系：`latest`（I6）保留，作为 P2 的实现与左树"最新文件高亮"用；`focus` 是叠加在其上的、包含 P1 的更高层决策。前端的"强制跟随激活页签"改成跟随 `focus`（不是 `latest`）。
+- 之所以独立成模块而非并进 `pick_latest`：两者语义不同——`latest` 回答"哪个文件最近被改"，`focus` 回答"现在最该让用户看哪个"；混在一起以后加规则（如"待批 awaiting-approval 的文档优先"）会把 `pick_latest` 撑乱。
+
+**不变式补充：**
+- **I9**：`focus` 由 `focus_priority(所有 present 文档)` 按 §1.4 阶梯唯一确定；装配只读。
+- **I10**：`answered` 只对 present 的 questions 文件计算（读文件内容判 `[Answer]:` 是否全部非空）；非 questions 或未生成一律 `null`。
 
 ## 2. 分层（纯函数 vs IO）
 

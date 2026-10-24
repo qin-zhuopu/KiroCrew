@@ -4929,7 +4929,9 @@
         "current_stage": "Current stage",
         "latest_updated": "Most recently updated",
         "close_tab": "Close tab",
-        "scope_label": "Scope"
+        "scope_label": "Scope",
+        "questions_unanswered": "This questions file still has unanswered questions",
+        "needs_answers_badge": "needs answers"
       },
       "assistantMessage": {
         "speak_message": "Read message aloud",
@@ -8845,7 +8847,16 @@
       "empty": "No projects yet. Create one to get started.",
       "opening": "Opening…",
       "no_chat_yet": "No chat yet",
-      "open_failed": "Could not open the project."
+      "open_failed": "Could not open the project.",
+      "search_placeholder": "Search projects",
+      "filter_type": "Type",
+      "filter_all": "All types",
+      "filter_untyped": "No type",
+      "sort_label": "Sort",
+      "sort_recent": "Recently active",
+      "sort_created": "Newest first",
+      "sort_name": "Name A–Z",
+      "no_match": "No projects match these filters."
     }
   },
   "privacyDisclosure": {

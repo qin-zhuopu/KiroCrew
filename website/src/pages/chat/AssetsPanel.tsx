@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, CircleDot, Dot, FileText, Layers, RefreshCw, X } from 'lucide-react'
+import { ChevronRight, CircleDot, Dot, FileText, Layers, MessageCircleQuestion, RefreshCw, X } from 'lucide-react'
 import { api } from '../../api/client'
 import type { AidlcAssetStage, AidlcAssetDoc } from '../../api/client/files'
 import MarkdownPanel, { type MarkdownPanelHandle } from '../../components/MarkdownPanel'
@@ -145,9 +145,10 @@ export default function AssetsPanel({
   // Right-hand open docs (absolute paths) and which one is active.
   const [openPaths, setOpenPaths] = useState<string[]>([])
   const [activePath, setActivePath] = useState<string | null>(null)
-  // The last `latest` we auto-followed, so a refresh that does not change it
-  // does not keep yanking the active tab back.
-  const followedLatest = useRef<string | null>(null)
+  // The most-recently-changed present file, for the left-tree highlight only.
+  // (The active-tab choice is `focus`, which may differ — e.g. an unanswered
+  // questions file outranks the merely-newest file.)
+  const latest = tree?.status === 'ok' ? (tree.latest ?? null) : null
 
   // Collapsed stages (default all expanded — an intent has a handful of stages).
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
@@ -172,16 +173,20 @@ export default function AssetsPanel({
     })
   }, [])
 
-  // Force-follow the latest file: whenever the backend's `latest` changes, open
-  // it and make it the active tab — even if the user had switched tabs.
-  const latest = tree?.status === 'ok' ? (tree.latest ?? null) : null
+  // Force-follow the priority mechanism's choice: whenever the backend's
+  // `focus` changes, open it and make it the active tab — even if the user had
+  // switched tabs. `focus` outranks `latest`: a stage waiting on unanswered
+  // questions wins over the merely-newest file (see the focus ladder in
+  // file_api/aidlc_assets.py).
+  const focus = tree?.status === 'ok' ? (tree.focus ?? null) : null
+  const followedFocus = useRef<string | null>(null)
   useEffect(() => {
-    if (!latest) return
-    if (followedLatest.current === latest) return
-    followedLatest.current = latest
-    setOpenPaths(prev => (prev.includes(latest) ? prev : [...prev, latest]))
-    setActivePath(latest)
-  }, [latest])
+    if (!focus) return
+    if (followedFocus.current === focus) return
+    followedFocus.current = focus
+    setOpenPaths(prev => (prev.includes(focus) ? prev : [...prev, focus]))
+    setActivePath(focus)
+  }, [focus])
 
   const stages = useMemo<AidlcAssetStage[]>(
     () => (tree?.status === 'ok' ? (tree.stages ?? []) : []),
@@ -345,7 +350,9 @@ function StageNode({ stage, open, isCurrent, latest, activePath, onToggle, onOpe
 }
 
 /** One produced document (level 2). Present → clickable; ghost → dimmed and
- *  inert. Shows the LOGICAL name. The latest-modified doc is marked. */
+ *  inert. Shows the LOGICAL name. Questions files get a distinct icon and, when
+ *  they still have unanswered questions, a loud "needs answers" treatment to
+ *  pull attention. The latest-modified doc is marked. */
 function DocRow({ doc, isLatest, isActive, onOpen }: {
   doc: AidlcAssetDoc
   isLatest: boolean
@@ -353,6 +360,12 @@ function DocRow({ doc, isLatest, isActive, onOpen }: {
   onOpen: () => void
 }) {
   const { t } = useTranslation()
+  const isQuestions = doc.kind === 'questions'
+  const Icon = isQuestions ? MessageCircleQuestion : FileText
+  // A generated questions file whose answers are not all filled in: the top
+  // thing the user should act on. Marked loud even when it is not the active tab.
+  const needsAnswers = isQuestions && doc.present && doc.answered === false
+
   if (!doc.present) {
     return (
       <div
@@ -360,21 +373,39 @@ function DocRow({ doc, isLatest, isActive, onOpen }: {
         aria-disabled="true"
         title={t('pages.chat.assets.ghost_not_generated')}
       >
-        <FileText className="lucide-inline shrink-0 opacity-50" aria-hidden="true" />
+        <Icon className="lucide-inline shrink-0 opacity-50" aria-hidden="true" />
         <span className="truncate italic">{doc.artifact}</span>
       </div>
     )
   }
+
+  const base = 'flex items-center gap-1.5 w-full pl-7 pr-2 py-1 text-left text-[12px] rounded-md'
+  const tone = needsAnswers
+    // Warn tone + weight, so an unanswered questions file stands out from
+    // ordinary docs at a glance whether or not it is selected.
+    ? (isActive ? 'bg-warn-subtle text-warn font-semibold' : 'text-warn font-semibold hover:bg-warn-subtle/50')
+    : isActive
+      ? 'bg-accent-subtle text-accent'
+      : `text-text hover:bg-bg-hover${isQuestions ? ' font-medium' : ''}`
+
   return (
     <Clickable
-      className={`flex items-center gap-1.5 w-full pl-7 pr-2 py-1 text-left text-[12px] rounded-md ${isActive ? 'bg-accent-subtle text-accent' : 'text-text hover:bg-bg-hover'}`}
+      className={`${base} ${tone}`}
       onClick={onOpen}
-      title={doc.artifact}
+      title={needsAnswers ? t('pages.chat.assets.questions_unanswered') : doc.artifact}
       aria-current={isActive}
     >
-      <FileText className="lucide-inline shrink-0" aria-hidden="true" />
+      <Icon className={`lucide-inline shrink-0 ${needsAnswers ? 'text-warn' : isQuestions ? 'text-accent' : ''}`} aria-hidden="true" />
       <span className="truncate">{doc.artifact}</span>
-      {isLatest && (
+      {needsAnswers && (
+        <span
+          className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold bg-warn-subtle text-warn"
+          aria-label={t('pages.chat.assets.questions_unanswered')}
+        >
+          {t('pages.chat.assets.needs_answers_badge')}
+        </span>
+      )}
+      {isLatest && !needsAnswers && (
         <Dot className="lucide-inline shrink-0 text-ok -ml-1" aria-hidden="true" aria-label={t('pages.chat.assets.latest_updated')} />
       )}
     </Clickable>

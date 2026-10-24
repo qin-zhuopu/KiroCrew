@@ -28,12 +28,16 @@ export interface ProjectAwsProfile {
 /** One planned document a stage produces. `present=false` is a "ghost" row the
  *  UI dims and leaves unclickable; `mtime` (epoch seconds) is set only when
  *  present. `path` is redacted-but-openable (the gateway echoes it for the file
- *  read). `artifact` is the logical name the tree displays. */
+ *  read). `artifact` is the logical name the tree displays. `kind` flags a
+ *  clarification-questions file for emphasis; `answered` is set only for a
+ *  present questions file (true=all answers filled, false=some blank). */
 export interface AidlcAssetDoc {
   artifact: string
   path: string
   present: boolean
   mtime: number | null
+  kind: 'questions' | 'doc'
+  answered: boolean | null
 }
 
 /** One workflow stage: a tree level-1 node. `progress` mirrors the state
@@ -49,7 +53,9 @@ export interface AidlcAssetStage {
 
 /** The asset tree for a project's active intent. `status` discriminates the two
  *  empty states from a real tree; `stages` is populated only when `ok`.
- *  `currentStage` (slug) and `latest` (doc path) drive the two highlights. */
+ *  `currentStage` (slug) highlights the in-progress stage; `latest` (doc path)
+ *  highlights the most-recently-changed file; `focus` (doc path) is the
+ *  priority mechanism's choice of which file to open as the active tab. */
 export interface AidlcAssetTree {
   status: 'ok' | 'no-active-intent' | 'aidlc-unavailable'
   space?: string
@@ -57,6 +63,7 @@ export interface AidlcAssetTree {
   scope?: string | null
   currentStage?: string | null
   latest?: string | null
+  focus?: string | null
   stages?: AidlcAssetStage[]
 }
 

@@ -10975,7 +10975,9 @@
         "current_stage": "当前阶段",
         "latest_updated": "最近更新",
         "close_tab": "关闭页签",
-        "scope_label": "范围"
+        "scope_label": "范围",
+        "questions_unanswered": "这份问题文件还有没回答的问题",
+        "needs_answers_badge": "待回答"
       },
       "assistantMessage": {
         "applied_to_tasks": "已应用到任务",
@@ -18347,7 +18349,16 @@
       "empty": "还没有项目，新建一个开始吧。",
       "opening": "正在打开…",
       "no_chat_yet": "还没有会话",
-      "open_failed": "打开项目失败。"
+      "open_failed": "打开项目失败。",
+      "search_placeholder": "搜索项目",
+      "filter_type": "类型",
+      "filter_all": "全部类型",
+      "filter_untyped": "未设类型",
+      "sort_label": "排序",
+      "sort_recent": "最近活动",
+      "sort_created": "最新创建",
+      "sort_name": "名称 A–Z",
+      "no_match": "没有符合条件的项目。"
     }
   },
   "privacyDisclosure": {

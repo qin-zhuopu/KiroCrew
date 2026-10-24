@@ -208,3 +208,89 @@ def test_parse_graph_export_extracts_fields_and_rejects_bad() -> None:
     assert stages[1]["produces"] == []
     with pytest.raises(ValueError):
         a.parse_graph_export('{"no_stages": true}')
+
+
+# ── questions / answered / focus-priority ─────────────────────────────────────
+
+
+def test_is_questions_artifact() -> None:
+    assert a.is_questions_artifact("intent-capture-questions")
+    assert a.is_questions_artifact("feasibility-questions")
+    assert not a.is_questions_artifact("intent-statement")
+    assert not a.is_questions_artifact("stories")
+
+
+def test_answers_all_filled() -> None:
+    filled = "## Q1\n[Answer]: yes\n## Q2\n[Answer]: 就是一个网页\n"
+    assert a.answers_all_filled(filled) is True
+    one_blank = "## Q1\n[Answer]: yes\n## Q2\n[Answer]:\n"
+    assert a.answers_all_filled(one_blank) is False
+    trailing_ws = "## Q1\n[Answer]:    \n"
+    assert a.answers_all_filled(trailing_ws) is False
+    # No [Answer] lines at all -> nothing outstanding -> filled.
+    assert a.answers_all_filled("# just a doc\nsome prose") is True
+
+
+def test_build_stage_docs_sets_kind_for_questions() -> None:
+    stage = {
+        "slug": "intent-capture",
+        "phase": "ideation",
+        "produces": ["intent-statement", "intent-capture-questions"],
+    }
+    docs = {d["artifact"]: d for d in a.build_stage_docs(stage, "/rec")}
+    assert docs["intent-statement"]["kind"] == "doc"
+    assert docs["intent-capture-questions"]["kind"] == "questions"
+    assert docs["intent-capture-questions"]["answered"] is None  # not probed yet
+
+
+def _doc(path, present, mtime, kind="doc", answered=None):
+    return {"path": path, "present": present, "mtime": mtime, "kind": kind, "answered": answered}
+
+
+def test_focus_priority_unanswered_questions_wins_over_newer_doc() -> None:
+    # A plain doc is newer, but an unanswered questions file outranks it (P1).
+    stages = [
+        {
+            "docs": [
+                _doc("/q", True, 100, kind="questions", answered=False),
+                _doc("/d", True, 999),  # newer, but only P2
+            ]
+        }
+    ]
+    assert a.focus_priority(stages) == "/q"
+
+
+def test_focus_priority_newest_unanswered_questions_when_several() -> None:
+    stages = [
+        {
+            "docs": [
+                _doc("/q1", True, 100, kind="questions", answered=False),
+                _doc("/q2", True, 300, kind="questions", answered=False),
+            ]
+        }
+    ]
+    assert a.focus_priority(stages) == "/q2"
+
+
+def test_focus_priority_falls_back_to_latest_present_when_all_answered() -> None:
+    stages = [
+        {
+            "docs": [
+                _doc("/q", True, 100, kind="questions", answered=True),  # answered -> not P1
+                _doc("/d", True, 500),
+            ]
+        }
+    ]
+    assert a.focus_priority(stages) == "/d"
+
+
+def test_focus_priority_none_when_nothing_present() -> None:
+    stages = [
+        {
+            "docs": [
+                _doc("/q", False, None, kind="questions", answered=None),
+                _doc("/d", False, None),
+            ]
+        }
+    ]
+    assert a.focus_priority(stages) is None

@@ -214,10 +214,11 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
         api_project_git_log api_project_git_status
         """.split()),
     "aidlc_assets": tuple("""
-        _assemble _read_pointer _read_state _redact_tree _run_graph_export _stat_doc
+        _assemble _doc_is_present _doc_is_unanswered_questions _read_answered _read_pointer
+        _read_state _redact_tree _run_graph_export _stat_doc answers_all_filled
         api_project_aidlc_assets artifact_filename build_stage_docs compare_stage_number
-        current_stage in_scope_stages is_excluded_artifact parse_graph_export parse_scope
-        parse_stage_progress pick_latest
+        current_stage focus_priority in_scope_stages is_excluded_artifact is_questions_artifact
+        parse_graph_export parse_scope parse_stage_progress pick_latest
         """.split()),
     "project_tree": tuple("""
         _ProjectTreeFolderMoved _project_tree_allot _project_tree_body
@@ -234,13 +235,16 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
 _OWNER_CONSTANTS = {
     "git_panel": ("_GIT_PANEL_STDOUT_CAP",),
     "aidlc_assets": (
+        "_ANSWER_LINE_RE",
         "_ARTIFACT_FILENAME_EXCEPTIONS",
         "_EXCLUDED_ARTIFACT_RE",
         "_EXPORT_STDOUT_CAP",
         "_EXPORT_TIMEOUT_S",
+        "_FOCUS_LADDER",
         "_HIDDEN_PHASE",
         "_POINTER_READ_LIMIT",
         "_PROGRESS_BY_CHAR",
+        "_QUESTIONS_SUFFIX",
         "_STATE_READ_LIMIT",
     ),
 }
@@ -249,7 +253,7 @@ _OWNER_CONSTANTS = {
 #: ``_BASE_OWNERS``, captured from the one-module file before the split: each moved
 #: name keeps the kind and signature it had there. Recaptured when the bounded
 #: project-tree walk replaced the ``project_tree`` helpers.
-_BASE_SHAPE_DIGEST = "89cd3a031cd3f1bdb2c02e3d5fd81d8d9f2d7262e3d02f5632df56264dd2fbcc"
+_BASE_SHAPE_DIGEST = "de14f6fa5a795b26e9969385f0513cf08d709a9636c4b84231ca559bb6e85303"
 
 #: Definitions that stay in the facade file. The seams and the path-probe
 #: chokepoint every owner and two sibling handlers call; file delivery, kept whole
@@ -512,7 +516,7 @@ def test_every_moved_name_is_one_object_in_its_owner() -> None:
     ]
     assert strays == []
     names = [name for group in _BASE_OWNERS.values() for name in group]
-    assert len(names) == len(set(names)) == 120
+    assert len(names) == len(set(names)) == 126
 
 
 def test_the_moved_names_keep_their_base_shapes() -> None:
@@ -521,7 +525,7 @@ def test_the_moved_names_keep_their_base_shapes() -> None:
         for names in _BASE_OWNERS.values()
         for name in names
     )
-    assert len(lines) == 120
+    assert len(lines) == 126
     digest = hashlib.sha256("\n".join(lines).encode()).hexdigest()
     assert digest == _BASE_SHAPE_DIGEST, "\n".join(lines)
 

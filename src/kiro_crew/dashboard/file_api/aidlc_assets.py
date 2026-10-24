@@ -98,6 +98,16 @@ _PROGRESS_BY_CHAR = {
     "s": "skipped",
 }
 
+#: A produced document whose logical name ends with this suffix is a QUESTIONS
+#: file — a per-stage clarification form the user fills in. The UI flags these
+#: for attention, and an unanswered one is the top focus priority (see
+#: ``focus_priority``).
+_QUESTIONS_SUFFIX = "-questions"
+
+#: One ``[Answer]:`` line. A match whose captured remainder is blank is an
+#: UNANSWERED question; any non-whitespace after the colon is an answer.
+_ANSWER_LINE_RE = re.compile(r"^\s*\[Answer\]:\s*(?P<ans>.*?)\s*$", re.MULTILINE)
+
 
 # ── Pure functions (no IO) — unit-tested in isolation ─────────────────────────
 
@@ -199,12 +209,30 @@ def current_stage(progress: dict[str, dict[str, str]], state_md: str) -> str | N
     return None
 
 
+def is_questions_artifact(name: str) -> bool:
+    """True for a clarification-questions document (logical name ``*-questions``)."""
+    return name.lower().endswith(_QUESTIONS_SUFFIX)
+
+
+def answers_all_filled(text: str) -> bool:
+    """Whether every ``[Answer]:`` line in a questions file has a non-blank answer.
+
+    A questions file with NO ``[Answer]:`` lines counts as filled (nothing is
+    outstanding). One blank answer makes the whole file unanswered.
+    """
+    answers = _ANSWER_LINE_RE.findall(text)
+    if not answers:
+        return True
+    return all(a.strip() for a in answers)
+
+
 def build_stage_docs(stage: dict[str, Any], record_dir: str) -> list[dict[str, Any]]:
     """Structure-only: the documents a stage is planned to produce.
 
-    Does NOT touch the filesystem (presence is filled later). Excludes memory /
-    traceability names. Each doc is ``{artifact, path, present, mtime}`` with
-    ``present``/``mtime`` left at their not-yet-probed defaults.
+    Does NOT touch the filesystem (presence/mtime/answered are filled later).
+    Excludes memory / traceability names. Each doc carries ``kind`` (questions vs
+    doc, derived from the logical name) and placeholder ``present``/``mtime``/
+    ``answered`` defaults.
     """
     phase = stage.get("phase", "")
     slug = stage.get("slug", "")
@@ -214,7 +242,16 @@ def build_stage_docs(stage: dict[str, Any], record_dir: str) -> list[dict[str, A
             continue
         filename = artifact_filename(name)
         path = os.path.join(record_dir, phase, slug, filename)
-        docs.append({"artifact": name, "path": path, "present": False, "mtime": None})
+        docs.append(
+            {
+                "artifact": name,
+                "path": path,
+                "present": False,
+                "mtime": None,
+                "kind": "questions" if is_questions_artifact(name) else "doc",
+                "answered": None,
+            }
+        )
     return docs
 
 
@@ -259,6 +296,57 @@ def pick_latest(stages: list[dict[str, Any]]) -> str | None:
                 best = key
                 best_path = doc["path"]
     return best_path
+
+
+# ── Independent focus-priority mechanism ──────────────────────────────────────
+#
+# "Which file should be the active tab right now?" is decided HERE, by one pure
+# function over an ORDERED LADDER of priority classes. Each class is a row:
+#   (name, predicate, tie-break key over (mtime, index)).
+# `focus_priority` walks the ladder top-down; the first class with any matching
+# doc wins, and within it the tie-break key picks one. Adding, reordering or
+# retuning a priority is a one-row edit to `_FOCUS_LADDER` — nothing else moves,
+# and each row gets its own unit test. See docs/design/aidlc-assets-panel.design.zh.md §1.4.
+
+
+def _doc_is_unanswered_questions(doc: dict[str, Any]) -> bool:
+    return (
+        bool(doc.get("present")) and doc.get("kind") == "questions" and doc.get("answered") is False
+    )
+
+
+def _doc_is_present(doc: dict[str, Any]) -> bool:
+    return bool(doc.get("present")) and doc.get("mtime") is not None
+
+
+#: The priority ladder, highest first. Maintainers edit THIS to change behaviour.
+#:   - P1 unanswered questions: a stage is waiting on the user — surface it first.
+#:   - P2 any present file: the most recently touched asset (same as `latest`).
+#: Tie-break is always "newest wins", expressed as max over (mtime, order index).
+_FOCUS_LADDER: list[tuple[str, Any]] = [
+    ("unanswered-questions", _doc_is_unanswered_questions),
+    ("latest-present", _doc_is_present),
+]
+
+
+def focus_priority(stages: list[dict[str, Any]]) -> str | None:
+    """The path of the file that should be the active tab, per the ladder above.
+
+    Flattens the tree to (doc, order-index), then for each ladder class in order
+    takes the matching docs and returns the newest (max over mtime, then index).
+    ``None`` when no class matches (no present file at all).
+    """
+    flat: list[tuple[int, dict[str, Any]]] = []
+    idx = 0
+    for stage in stages:
+        for doc in stage.get("docs", []):
+            idx += 1
+            flat.append((idx, doc))
+    for _name, predicate in _FOCUS_LADDER:
+        matching = [(int(doc["mtime"]), i, doc["path"]) for i, doc in flat if predicate(doc)]
+        if matching:
+            return max(matching)[2]
+    return None
 
 
 def parse_graph_export(stdout: str) -> list[dict[str, Any]]:
@@ -369,6 +457,19 @@ def _stat_doc(path: str) -> tuple[bool, int | None]:
     return True, int(st.st_mtime)
 
 
+def _read_answered(path: str) -> bool | None:
+    """For a present questions file, whether every ``[Answer]:`` is filled.
+
+    Reads through the same safe-read guard as the pointers/state, so a symlink
+    cannot redirect it at a secret. ``None`` when the file cannot be read (the
+    caller then leaves ``answered`` unknown).
+    """
+    data = safe_read_prefix(path, _STATE_READ_LIMIT)
+    if data is None:
+        return None
+    return answers_all_filled(data.decode("utf-8", errors="replace"))
+
+
 # ── Assembly ──────────────────────────────────────────────────────────────────
 
 
@@ -411,6 +512,9 @@ def _assemble(base: str) -> dict[str, Any]:
         docs = build_stage_docs(stage, record_dir)
         for doc in docs:
             doc["present"], doc["mtime"] = _stat_doc(doc["path"])
+            # Only a present questions file gets its answered-status read.
+            if doc["present"] and doc["kind"] == "questions":
+                doc["answered"] = _read_answered(doc["path"])
         stages_out.append(
             {
                 "number": stage.get("number", ""),
@@ -429,6 +533,7 @@ def _assemble(base: str) -> dict[str, Any]:
         "scope": scope,
         "currentStage": current_stage(progress, state_md),
         "latest": pick_latest(stages_out),
+        "focus": focus_priority(stages_out),
         "stages": stages_out,
     }
 
@@ -439,6 +544,8 @@ def _redact_tree(tree: dict[str, Any]) -> dict[str, Any]:
         return tree
     if tree.get("latest"):
         tree["latest"] = redact(tree["latest"])
+    if tree.get("focus"):
+        tree["focus"] = redact(tree["focus"])
     for stage in tree.get("stages", []):
         for doc in stage.get("docs", []):
             doc["path"] = redact(doc["path"])
