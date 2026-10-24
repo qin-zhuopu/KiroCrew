@@ -23,7 +23,7 @@
 
 ## 5. 认工号
 - `KIROCREW_OWNER_ID` 是 **Slack** 主人，而且 entrypoint 会把它从环境变量挪进 `.env`，程序读不到 → IAM 主人用 `KIROCREW_OIDC_OWNER`；不填就从域名 `-<数字>.` 取，且域名必须在 `KIROCREW_CORS_ORIGINS` 里（Host 头可伪造）。
-- 域名 `aidlc-<工号>.gb10.jereh-pe.cn` 也匹配 web-gateways 的 `-<数字>.` 正则，但容器显式 `VIRTUAL_HOST` 优先，不冲突。
+- 域名 `kirocrew-dev-<工号>.gb10.jereh-pe.cn` 也匹配 web-gateways 的 `-<数字>.` 正则，但容器显式 `VIRTUAL_HOST` 优先，不冲突。（2026-10-24 起容器名与域名前缀统一为 `kirocrew-dev-<工号>`，一一对应；早于此建的容器可能仍叫 `kirocrew-<工号>` / 域名 `aidlc-<工号>`。）
 
 ## 6. 容器里的全局命令
 - aidlc 装在用户数据盘 `~/.local/bin`（重建容器还在），另在 `/usr/local/bin` 放链接；jc 开发版 = 宿主 `~/repo/jc/jereh-cli` 只读挂载、从源码跑，**不挂** `~/.jereh-cli`（那里有宿主凭据），容器里 jc 要自己重新登录。
