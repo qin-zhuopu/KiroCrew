@@ -207,27 +207,23 @@ describe('fmtCron localization', () => {
 
   it('translates the weekday name', async () => {
     const en = await inLanguage('en', '0 9 * * 1-5')
-    const de = await inLanguage('de', '0 9 * * 1-5')
-    const ja = await inLanguage('ja', '0 9 * * 1-5')
+    const zh = await inLanguage('zh-CN', '0 9 * * 1-5')
     expect(en).toBe('9:00 AM · Mon-Fri')
-    expect(de).not.toBe(en)
-    expect(ja).not.toBe(en)
+    expect(zh).not.toBe(en)
     // Not merely different — actually the target language's weekday.
-    expect(ja).toContain('月')
+    expect(zh).toContain('周')
   })
 
   it('translates the month name and respects the locale field order', async () => {
     expect(await inLanguage('en', '0 0 30 2 *')).toBe('12:00 AM · Feb 30')
-    // de and fr put the day first, with their own separators and abbreviation
-    // periods — supplied by the formatter, not hand-assembled.
-    expect(await inLanguage('de', '0 0 30 2 *')).toBe('0:00 · 30. Feb.')
-    expect(await inLanguage('fr', '0 0 30 2 *')).toBe('0:00 · 30 févr.')
+    // zh-CN puts the month before the day with its own affixes and a 24-hour
+    // clock — supplied by the formatter, not hand-assembled.
+    expect(await inLanguage('zh-CN', '0 0 30 2 *')).toBe('0:00 · 2月30日')
   })
 
   it('does not double the CJK month affix', async () => {
     // A CJK locale returns the month as a BARE NUMBER with `月` a separate literal,
     // so injecting a pre-formatted `2月` produced `2月月30日`. Only the DAY is replaced.
-    expect(await inLanguage('ja', '0 0 30 2 *')).toBe('0:00 · 2月30日')
     expect(await inLanguage('zh-CN', '0 0 30 2 *')).toBe('0:00 · 2月30日')
   })
 
@@ -240,11 +236,11 @@ describe('fmtCron localization', () => {
   })
 
   it('uses the locale 24-hour clock where that is the convention', async () => {
-    // de is a 24-hour locale, so the AM/PM the en label carries must be absent.
-    const de = await inLanguage('de', '0 13 * * *')
-    expect(de).not.toContain('AM')
-    expect(de).not.toContain('PM')
-    expect(de).toContain('13')
+    // zh-CN is a 24-hour locale, so the AM/PM the en label carries must be absent.
+    const zh = await inLanguage('zh-CN', '0 13 * * *')
+    expect(zh).not.toContain('AM')
+    expect(zh).not.toContain('PM')
+    expect(zh).toContain('13')
   })
 
   it('leaves the raw-expression fallback untranslated, since it is not prose', async () => {
@@ -255,10 +251,28 @@ describe('fmtCron localization', () => {
     }
   })
 
+  /**
+   * Puts a formatter in front of a locale the shipped catalog set no longer
+   * carries. `activeLocale()` reads `i18next.resolvedLanguage`, so that field is
+   * the only lever: `changeLanguage` runs the `supportedLngs` fallback and hands
+   * back `en`, which would make the assertion measure English output. Nothing in
+   * the app can reach this state — the field is i18next's own resolution result —
+   * so this is a deliberate test-only injection, used to keep pinning a property
+   * of THIS code that outlived the locale it was found in: the label's digits and
+   * separators come from `Intl` untouched, with nothing substituted.
+   */
+  async function inDroppedLanguage(code: string, expr: string): Promise<string> {
+    await i18next.changeLanguage('en')
+    ;(i18next as unknown as { resolvedLanguage: string }).resolvedLanguage = code
+    __resetFormatterCache()
+    return fmtCron(expr)
+  }
+
   it('renders the day in the locale numbering system', async () => {
-    // bn uses Bengali digits; substituting ASCII gave `30 ফেব` for `৩০ ফেব`.
-    const bn = await inLanguage('bn', '0 0 30 2 *')
-    expect(bn).toContain('৩০')
+    // bn renders the day with Bengali digits; substituting ASCII gave `30 ফেব`
+    // for `৩০ ফেব`. The app does not ship bn, hence the injection above.
+    const bn = await inDroppedLanguage('bn', '0 0 30 2 *')
+    expect(bn).toContain('\u09e9\u09e6')
     expect(bn).not.toContain('30')
   })
 })

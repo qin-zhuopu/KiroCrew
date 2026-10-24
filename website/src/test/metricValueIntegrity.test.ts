@@ -64,10 +64,28 @@ describe('formatted quantities are unbreakable', () => {
     })
   })
 
+  /**
+   * `activeLocale()` reads `i18next.resolvedLanguage`, so that field is the only
+   * way to put a formatter in front of a locale the shipped catalog set no longer
+   * carries: `changeLanguage` runs the `supportedLngs` fallback and hands back
+   * `en`, which would measure the English separator. Nothing in the app can reach
+   * this state — the field is i18next's own resolution result — so this is a
+   * deliberate test-only injection, keeping a property of THIS code pinned that
+   * outlived the locale which first revealed it: the promotion below rewrites
+   * plain U+0020 and nothing else.
+   */
+  async function withDroppedLanguage(code: string, run: () => void): Promise<void> {
+    await i18next.changeLanguage('en')
+    ;(i18next as unknown as { resolvedLanguage: string }).resolvedLanguage = code
+    __resetFormatterCache()
+    run()
+  }
+
   it('leaves a locale that already uses a non-breaking separator alone', async () => {
-    await withLanguage('fr', () => {
-      // fr uses U+202F here, which is already non-breaking and must not be
-      // rewritten to U+00A0 — the replace only ever touches plain U+0020.
+    await withDroppedLanguage('fr', () => {
+      // fr emits U+202F here, already non-breaking, so it must survive untouched
+      // — the replace only ever touches plain U+0020. The app does not ship fr,
+      // hence the injection above.
       const s = fmtUnit(5289, 'megabyte', { maximumFractionDigits: 0 })
       expect(s).toContain('\u202F')
       expect(s).not.toContain('\u00A0')
