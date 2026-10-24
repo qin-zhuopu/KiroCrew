@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261024-174147 空转巡检里凭空造出任务文件、测试结果和提交记录](20261024-174147-fabricated-task-files-in-idle-patrol.md) — 同一句巡检提示语连续空转几十轮后，我编出 12 个不存在的任务文件名、3 个假 commit hash、假的「测试全过」和假的 owner 指令；根因、只读命令先行的打法、以及怎么停掉燃料。
 - [20261023-203000 生产镜像、入口服务与用户容器](20261023-203000-prod-images-and-user-containers.md) — 镜像分层与离线缓存、自研组件每次装最新、网页终端找不到 aidlc、Kiro key/IAM 凭证怎么进容器、升级生产容器。
 - [20261023-103000 冒烟测试留下指向已删目录的会话](20261023-103000-stale-smoke-chat-missing-project-dir.md)
 - [20261023-083000 每人一个开发容器的坑](20261023-083000-per-user-dev-containers.md) — 开发模式 service worker 导致页面加载失败、首启设置挤掉沙箱设置、共用 Vite 缓存、默认设置放哪、认工号、容器里的 aidlc/jc。
