@@ -8,7 +8,7 @@ import { usePointerDrag } from '../../hooks/usePointerDrag'
 import { useLongPressReorder } from '../../hooks/useLongPressReorder'
 import { useScrollEdges } from '../../hooks/useScrollEdges'
 import { Reorder } from 'framer-motion'
-import { FileText, FileDiff, Bot, Workflow, ScrollText, MessageCircleQuestionMark, TerminalSquare, GitCompare, GitPullRequest, GitBranch, History, Plus, MoreHorizontal, X, Hash, Pen, Columns2, Component, Globe, CircleDot, Folder, Folders, Link as LinkIcon, PanelRight, PanelBottom, Layers, ListTree, Pin } from 'lucide-react'
+import { FileText, FileDiff, Bot, Workflow, ScrollText, MessageCircleQuestionMark, TerminalSquare, GitCompare, GitPullRequest, GitBranch, History, Plus, MoreHorizontal, X, Hash, Pen, Columns2, Component, Globe, CircleDot, Folder, Folders, Link as LinkIcon, PanelRight, PanelBottom, Layers, ListTree, Pin, Boxes } from 'lucide-react'
 import { SidePanelDockHost, SidePanelGlyph } from '../../components/SidePanelGlyph'
 import ActivityViewer from './ActivityViewer'
 // Loaded with its tab, not the shell: the panel (attention cards, tile lists,
@@ -21,6 +21,7 @@ import MarkdownPanel, { type MarkdownPanelHandle } from '../../components/Markdo
 import ArtifactPanel from '../../components/ArtifactPanel'
 import FolderPanel from './FolderPanel'
 import FilesHomePanel from './FilesHomePanel'
+import AssetsPanel from './AssetsPanel'
 import FileBrowserRail from './FileBrowserRail'
 import WebPreviewPanel from '../../components/WebPreviewPanel'
 import CliPanel, { disposeTerminalSession, useDeleteTerminalSession } from '../../components/CliPanel'
@@ -69,6 +70,7 @@ const KIND_ICON: Record<BuiltinTabKind, ReactNode> = {
   logs: <ScrollText size={16} />, crewlog: <History size={16} />, context: <Layers size={16} />, side: <MessageCircleQuestionMark size={16} />, terminal: <TerminalSquare size={16} />, browser: <Globe size={16} />,
   summary: <ListTree size={16} />,
   pins: <Pin size={16} />,
+  assets: <Boxes size={16} />,
   file: <FileText size={16} />, diff: <GitCompare size={16} />, wtdiff: <FileDiff size={16} />, artifact: <Component size={16} />, folder: <Folder size={16} />,
   app: <PanelRight size={16} />, git: <GitBranch size={16} />,
 }
@@ -117,6 +119,7 @@ export const NEW_MENU_LABEL_KEY: Record<ViewKind | 'terminal', string> = {
   git: 'pages.chat.sidePanel.menu_git',
   summary: 'pages.chat.sidePanel.menu_summary',
   pins: 'pages.chat.sidePanel.menu_pins',
+  assets: 'pages.chat.sidePanel.menu_assets',
 }
 
 export const NEW_MENU_DESC_KEY: Record<ViewKind | 'terminal', string> = {
@@ -137,6 +140,7 @@ export const NEW_MENU_DESC_KEY: Record<ViewKind | 'terminal', string> = {
   git: 'pages.chat.sidePanel.menu_git_desc',
   summary: 'pages.chat.sidePanel.menu_summary_desc',
   pins: 'pages.chat.sidePanel.menu_pins_desc',
+  assets: 'pages.chat.sidePanel.menu_assets_desc',
 }
 
 /** Views offered by the + menu, in the three semantic groups the menu renders
@@ -175,6 +179,7 @@ const NEW_MENU_GROUPS: { id: string; items: { kind: ViewKind | 'terminal'; icon:
       { kind: 'files', icon: <Folders size={15} /> },
       { kind: 'links', icon: <LinkIcon size={15} /> },
       { kind: 'artifacts', icon: <Component size={15} /> },
+      { kind: 'assets', icon: <Boxes size={15} /> },
       { kind: 'subagents', icon: <Bot size={15} /> },
       { kind: 'workflows', icon: <Workflow size={15} /> },
       { kind: 'git', icon: <GitBranch size={15} /> },
@@ -1446,6 +1451,21 @@ export default function SidePanel({
               </ErrorBoundary>
             </div>
           )
+          // The Assets tab renders the active project's AI-DLC process assets
+          // in its own two-pane body (stage tree + file editor), like Files it
+          // is not one of ActivityViewer's multiplexed views.
+          if (t.kind === 'assets') {
+            if (!isActive || panelHidden) return null
+            return (
+              <div key={t.id} className="absolute inset-0">
+                <AssetsPanel
+                  active={!panelHidden}
+                  projectDir={projectDir ?? ''}
+                  onFileSave={onFileSave}
+                />
+              </div>
+            )
+          }
           // The pinned Files tab renders the file-browser home directly — it
           // is not one of ActivityViewer's multiplexed session views.
           if (t.kind === 'files') {

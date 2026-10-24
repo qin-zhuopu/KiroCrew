@@ -12,7 +12,7 @@ import {
 import { pathBasename, stripTrailingSeparators } from '../utils/pathBasename'
 
 /** Singleton "view" tabs (opened from the + menu, one instance each). */
-export type ViewKind = 'changes' | 'issues' | 'links' | 'files' | 'artifacts' | 'subagents' | 'workflows' | 'logs' | 'crewlog' | 'context' | 'side' | 'browser' | 'git' | 'summary' | 'pins' | 'command-center'
+export type ViewKind = 'changes' | 'issues' | 'links' | 'files' | 'artifacts' | 'subagents' | 'workflows' | 'logs' | 'crewlog' | 'context' | 'side' | 'browser' | 'git' | 'summary' | 'pins' | 'command-center' | 'assets'
 /** All tab kinds: singleton views + on-demand document/terminal tabs. */
 /** `app` hosts an MCP App (a sandboxed iframe with a live JSON-RPC bridge).
  *  It is deliberately a TabKind and NOT a ViewKind: SidePanel unmounts
@@ -101,6 +101,7 @@ export const VIEW_DATA_SOURCE: Record<ViewKind, 'slot' | 'chat-transcript'> = {
   browser: 'slot',
   git: 'slot',
   summary: 'slot',
+  assets: 'slot',
 }
 
 /** The views a host without ChatPage's transcript indexes cannot feed. */
@@ -218,6 +219,7 @@ const VIEW_TITLE_KEY: Record<ViewKind, string> = {
   git: 'hooks.usePanelTabs.git',
   summary: 'hooks.usePanelTabs.summary',
   pins: 'hooks.usePanelTabs.pins',
+  assets: 'hooks.usePanelTabs.assets',
 }
 
 /** Localised strip label for a singleton view. */

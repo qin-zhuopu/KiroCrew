@@ -4471,6 +4471,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artifacts",
+      "assets": "Assets",
       "browser": "Browser",
       "changes": "Changes",
       "context": "Context",
@@ -4914,6 +4915,21 @@
         "artifact_save_failed": "Couldn't save the artifact",
         "workflow_runs_load_failed": "Couldn't load the workflow runs"
       },
+      "assets": {
+        "title": "Assets",
+        "refresh": "Refresh assets",
+        "empty": "No AI-DLC assets yet. They appear here once a workflow runs in this project.",
+        "pick_prompt": "Select an asset on the left to view it.",
+        "tree_failed": "Couldn't load the assets: {{reason}}",
+        "read_failed": "Couldn't read this asset: {{reason}}",
+        "file_gone": "This asset is no longer on disk. It may have been moved or renamed.",
+        "no_active_intent": "No active AI-DLC intent in this project yet.",
+        "aidlc_unavailable": "AI-DLC isn't set up for this project.",
+        "ghost_not_generated": "Not generated yet",
+        "current_stage": "Current stage",
+        "latest_updated": "Most recently updated",
+        "close_tab": "Close tab"
+      },
       "assistantMessage": {
         "speak_message": "Read message aloud",
         "speak": "Read aloud",
@@ -5017,6 +5033,8 @@
         "hide_line_numbers": "Hide line numbers",
         "menu_artifacts": "Artifacts",
         "menu_artifacts_desc": "In-session documents & stars",
+        "menu_assets": "Assets",
+        "menu_assets_desc": "AI-DLC process assets for the active project, by stage",
         "menu_browser": "Browser",
         "menu_browser_desc": "View a web page or a local dev server",
         "menu_terminal": "Terminal",

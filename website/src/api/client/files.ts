@@ -25,6 +25,41 @@ export interface ProjectAwsProfile {
   status?: 'ok' | 'expired' | 'unavailable' | null
 }
 
+/** One planned document a stage produces. `present=false` is a "ghost" row the
+ *  UI dims and leaves unclickable; `mtime` (epoch seconds) is set only when
+ *  present. `path` is redacted-but-openable (the gateway echoes it for the file
+ *  read). `artifact` is the logical name the tree displays. */
+export interface AidlcAssetDoc {
+  artifact: string
+  path: string
+  present: boolean
+  mtime: number | null
+}
+
+/** One workflow stage: a tree level-1 node. `progress` mirrors the state
+ *  checkbox; `docs` are its produced documents (level-2). */
+export interface AidlcAssetStage {
+  number: string
+  slug: string
+  name: string
+  phase: string
+  progress: 'not-started' | 'in-progress' | 'completed' | 'awaiting-approval' | 'revising' | 'skipped'
+  docs: AidlcAssetDoc[]
+}
+
+/** The asset tree for a project's active intent. `status` discriminates the two
+ *  empty states from a real tree; `stages` is populated only when `ok`.
+ *  `currentStage` (slug) and `latest` (doc path) drive the two highlights. */
+export interface AidlcAssetTree {
+  status: 'ok' | 'no-active-intent' | 'aidlc-unavailable'
+  space?: string
+  intent?: string
+  scope?: string | null
+  currentStage?: string | null
+  latest?: string | null
+  stages?: AidlcAssetStage[]
+}
+
 /** Deadline for the whole-tree walks, `api.fileSearch` and `api.projectTree`. Its own literal,
  *  deliberately not an alias of the skills menu's: the two happen to agree today, and retuning
  *  that menu must not silently retune these walks. The tree read shares this bound rather than
@@ -121,6 +156,12 @@ export function createFilesEndpoints({ post, put, del, j, jfetch: fetch, checkSe
     projectGit: (path: string) => fetch('/api/project/git?path=' + encodeURIComponent(path)).then(j) as Promise<{ path: string; repo: boolean; repoRoot?: string; branch?: string; detached?: boolean; head?: string }>,
     projectGitStatus: (path: string) => fetch('/api/project/git/status?path=' + encodeURIComponent(path)).then(j) as Promise<{ repo: boolean; repoRoot?: string; branch?: string; ahead?: number; behind?: number; truncated?: boolean; files: { path: string; status: string; staged: boolean; additions?: number; deletions?: number }[] }>,
     projectGitLog: (path: string, limit = 20) => fetch('/api/project/git/log?path=' + encodeURIComponent(path) + '&limit=' + limit).then(j) as Promise<{ repo: boolean; commits: { sha: string; message: string; author: string; date: string; isHead: boolean }[] }>,
+    /** AI-DLC process-asset tree for a project's active intent. Read-only: the
+     *  backend runs `aidlc engine graph export` in the project dir, crosses it
+     *  with the intent's `aidlc-state.md`, and stats each planned document. See
+     *  docs/design/aidlc-assets-panel.design.zh.md. `status` is the empty-state
+     *  discriminator; `stages` is empty unless `ok`. */
+    aidlcAssets: (path: string, signal?: AbortSignal) => fetch('/api/project/aidlc/assets?path=' + encodeURIComponent(path), signal ? { signal } : undefined).then(j) as Promise<AidlcAssetTree>,
     projectTree: (path: string) => withJournaledDeadline(FILE_SEARCH_TIMEOUT_MS, undefined, '/api/project/tree', s =>
       fetch('/api/project/tree?path=' + encodeURIComponent(path), { signal: s }).then(j)) as Promise<{ root: string; paths: string[]; directories?: string[]; repo: boolean; truncated?: boolean; truncatedDirectories?: string[]; hiddenOnlyDirectories?: string[]; unreadableDirectories?: string[]; linkedDirectories?: string[] }>,
     workspaces: () => fetch('/api/workspaces').then(j),

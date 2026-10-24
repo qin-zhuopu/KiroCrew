@@ -9986,7 +9986,8 @@
       "subagents": "子代理",
       "summary": "摘要",
       "workflows": "工作流",
-      "crewlog": "会话记录"
+      "crewlog": "会话记录",
+      "assets": "资产"
     },
     "useSceneInteraction": {
       "all_slots_are_occupied": "所有槽位都已占用",
@@ -10960,6 +10961,21 @@
         "artifact_save_failed": "无法保存产物",
         "workflow_runs_load_failed": "无法加载工作流运行"
       },
+      "assets": {
+        "title": "资产",
+        "refresh": "刷新资产",
+        "empty": "还没有 AI-DLC 资产。项目里跑过工作流后，它们会显示在这里。",
+        "pick_prompt": "在左边选一个资产来查看。",
+        "tree_failed": "加载资产失败：{{reason}}",
+        "read_failed": "读取这个资产失败：{{reason}}",
+        "file_gone": "这个资产已经不在磁盘上了，可能被移动或改名了。",
+        "no_active_intent": "这个项目还没有进行中的 AI-DLC 工作。",
+        "aidlc_unavailable": "这个项目还没启用 AI-DLC。",
+        "ghost_not_generated": "还没生成",
+        "current_stage": "当前阶段",
+        "latest_updated": "最近更新",
+        "close_tab": "关闭页签"
+      },
       "assistantMessage": {
         "applied_to_tasks": "已应用到任务",
         "copied": "已复制！",
@@ -11292,7 +11308,9 @@
         "this_app_render_is_no_longer_available": "此应用渲染已不可用。请重新运行工具以查看。",
         "turn_diff": "本轮差异",
         "menu_crewlog": "会话记录",
-        "menu_crewlog_desc": "本会话做了什么、花了多少：状态、用量、时间线、工具、审批、子代理"
+        "menu_crewlog_desc": "本会话做了什么、花了多少：状态、用量、时间线、工具、审批、子代理",
+        "menu_assets": "资产",
+        "menu_assets_desc": "当前项目的 AI-DLC 过程资产，按阶段分组"
       },
       "stopEventCard": {
         "stop_declined_compacting": "停止被拒绝：上下文正在压缩",

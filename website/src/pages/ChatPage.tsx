@@ -898,14 +898,15 @@ export default function ChatPage({ mode, embedded, embedMode, popout, noUrlSync 
   } = useAppPanelReveal({
     dispatch, activeSlot, boundStore, search, tabsCtlRef,
   })
-  // Local fork: every chat opens with the activity panel on its Files tab
-  // (once per chat per page load; closing it afterwards is respected).
+  // Local fork: every chat opens with the activity panel on its Assets tab —
+  // the AI-DLC process assets for the project's active intent (the orchestration
+  // tree). Once per chat per page load; closing it afterwards is respected.
   const filesOpenedFor = useRef(new Set<string>())
   useEffect(() => {
     if (!ONE_CHAT_PER_PROJECT || isMobile || embedMode || !activeSlot || filesOpenedFor.current.has(activeSlot)) return
     filesOpenedFor.current.add(activeSlot)
     dispatch(openActivityPanel())
-    tabsCtlRef.current.openView('files')
+    tabsCtlRef.current.openView('assets')
   }, [activeSlot, isMobile, embedMode, dispatch])
   // `@`-mentions of files and folders and the file chips they stage.
   // The composer's polite status line for an attachment the reconciliation
