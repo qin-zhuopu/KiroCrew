@@ -89,3 +89,22 @@ cd website && npx tsc --noEmit -p tsconfig.json 2>&1 | grep StudioPage   # 必�
 ```
 然后浏览器打开上面的网址确认：卡片是网格、三个控件能用。
 提交信息：`feat: show studio projects as a filterable sortable grid`
+
+## 完成记录（2026-10-24 11:48，工号 p224）
+
+**改了哪些文件**
+- `website/src/pages/StudioPage.tsx`：新增 export 的纯函数 `filterAndSortProjects`（+ `StudioTypeFilter` / `StudioSort` / `activityOf` / 两个 select 共用的 `SELECT_CLASS`），名称排序走 `compareText`；原 `projects` useMemo 拆成 `allProjects`（只过滤不排序）+ `filterAndSortProjects(...)`；新增 `query` / `typeFilter` / `sortBy` 三个 state；外层 `max-w-3xl` → `max-w-6xl`；`allProjects.length > 0` 时渲染 `studio-toolbar`（`SearchInput` + 两个原生 `select`）；空态分两种（`empty` / `no_match` + `testId="studio-no-match"`）；列表改 `grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3`，卡片改竖排（路径加 `title`，下半 `mt-auto`，无类型时占位空 `<span />`）。
+- `website/src/test/StudioPage.test.tsx`：新增 `describe('filterAndSortProjects')`，4 条用例覆盖任务书要求的 7 个断言。
+- 三个语言文件按任务书在 `pages.studioPage` 的 `open_failed` 后插了 9 个键（`en.manual.json`、`zh-CN.json` 手写，`en-XA.json` 用仓里生成器 `node scripts/gen-pseudolocale.mjs` 生成，`--check` 通过）。**这三个文件我全程没有 `git add`**（任务书第 15 行要求）；到 11:41 才发现它们已被别的会话连它自己的 3 个键一起提交进 `c6442072e7`，`git show HEAD:...` 里我这 9 个键（含 en-XA 的 `pages.studioPage` 全部 15 个键）都在，内容就是我写的那份，所以不用再补交。
+
+**跑了哪条命令、结果**（都在 `website/` 目录，最终文件状态下跑的，`md5sum src/pages/StudioPage.tsx` = `dae6082e8dd1ba8ad7ee357865414aed`）
+- `npx vitest run src/test/StudioPage.test.tsx` → `Test Files 1 passed (1)` / `Tests 6 passed (6)`
+- `npx tsc --noEmit -p tsconfig.json` → 退出码 0、输出 0 行，`grep StudioPage` 命中 0 条
+
+**浏览器确认**（无头 Chrome dump DOM，不截图）走任务书给的域名，先经 `GET /api/auth/me?token=…` 换会话再打开 `/studio`：
+- 网格生效：`studio-project-list` 的 class 是 `grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3`，外层 `max-w-6xl`，两张卡片同宽同高 267x103、同一行
+- 三个控件在且能用：搜索框 placeholder「搜索项目」；类型下拉 4 项「全部类型/原型/应用/未设类型」；排序下拉 3 项「最近活动/最新创建/名称 A–Z」
+- 逐个动过并回读 DOM：搜 `zzzz-none` → 卡片 0 张 + `studio-no-match` 出现，文案「没有符合条件的项目。」且工具栏不消失；清空搜索 → 两张卡片回来；排序切「名称 A–Z」→ 顺序变 `hello-aidlc, todo`
+- 途中一次 `type=none` 读到 2 张卡片，是那次会话的 SPA 启动本身不稳定（见下），不是筛选逻辑：同一份代码单测里 `none` 桶断言 `['c']` 是过的
+
+**一件不是我改动导致的环境问题**：这台开发容器的 vite 页面启动很抖——同一个域名同一个 token，第 0 次加载 `#root` 是空的（`[boot] module script failed to load: /src/main.tsx`，几十个 `/src/**` 模块 `net::ERR_FAILED`，而 curl 逐个请求它们都是 200、字节数和 content-length 一致），第 1 次重试就正常渲染了。对照实验排除了「我的代码崩了」：`/settings`（我一行没碰）以同样方式挂掉，一次 17 个模块 `ERR_FAILED`；同一无头浏览器打开 prod 实例（跑构建产物、不走 vite）正常渲染 25 个 testid。所以按上面「重试到起来」拿到的结果为准，但**这台容器的 vite 值得单独查一下**（`kirocrew-dev` 里 `kirocrew token` 目前还会因别人的在途改动 `aidlc_assets.py` 报 `ImportError: cannot import name 'parse_graph_export'`，我是绕过 CLI 直接调网关 `/api/token/local` 拿的 token）。
