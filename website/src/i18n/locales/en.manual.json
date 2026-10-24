@@ -4928,7 +4928,8 @@
         "ghost_not_generated": "Not generated yet",
         "current_stage": "Current stage",
         "latest_updated": "Most recently updated",
-        "close_tab": "Close tab"
+        "close_tab": "Close tab",
+        "scope_label": "Scope"
       },
       "assistantMessage": {
         "speak_message": "Read message aloud",

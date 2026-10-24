@@ -10974,7 +10974,8 @@
         "ghost_not_generated": "还没生成",
         "current_stage": "当前阶段",
         "latest_updated": "最近更新",
-        "close_tab": "关闭页签"
+        "close_tab": "关闭页签",
+        "scope_label": "范围"
       },
       "assistantMessage": {
         "applied_to_tasks": "已应用到任务",

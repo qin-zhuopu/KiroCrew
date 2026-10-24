@@ -188,6 +188,7 @@ export default function AssetsPanel({
     [tree],
   )
   const currentStage = tree?.status === 'ok' ? (tree.currentStage ?? null) : null
+  const scope = tree?.status === 'ok' ? (tree.scope ?? null) : null
 
   // ── Empty / error states ──
   const body = (() => {
@@ -228,20 +229,28 @@ export default function AssetsPanel({
     <div className="absolute inset-0 flex min-h-0">
       {/* ── Left: stage → document tree ── */}
       <div className="flex w-64 min-w-[200px] max-w-[40%] shrink-0 flex-col border-r border-border bg-bg">
-        <div className="flex items-center gap-2 px-3 h-10 shrink-0 border-b border-border">
-          <Layers className="lucide-inline text-muted" aria-hidden="true" />
-          <span className="truncate text-[12px] font-medium text-text-strong" title={tree?.status === 'ok' ? tree.intent : undefined}>
-            {tree?.status === 'ok' && tree.intent ? tree.intent : t('pages.chat.assets.title')}
-          </span>
-          <button
-            className="ml-auto flex items-center justify-center w-6 h-6 rounded-md text-muted hover:text-text hover:bg-bg-hover cursor-pointer border-none bg-transparent shrink-0 disabled:opacity-50"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label={t('pages.chat.assets.refresh')}
-            title={t('pages.chat.assets.refresh')}
-          >
-            <RefreshCw className={`lucide-inline ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
-          </button>
+        <div className="flex flex-col gap-0.5 px-3 py-1.5 shrink-0 border-b border-border">
+          <div className="flex items-center gap-2">
+            <Layers className="lucide-inline text-muted shrink-0" aria-hidden="true" />
+            <span className="truncate text-[12px] font-medium text-text-strong" title={tree?.status === 'ok' ? tree.intent : undefined}>
+              {tree?.status === 'ok' && tree.intent ? tree.intent : t('pages.chat.assets.title')}
+            </span>
+            <button
+              className="ml-auto flex items-center justify-center w-6 h-6 rounded-md text-muted hover:text-text hover:bg-bg-hover cursor-pointer border-none bg-transparent shrink-0 disabled:opacity-50"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label={t('pages.chat.assets.refresh')}
+              title={t('pages.chat.assets.refresh')}
+            >
+              <RefreshCw className={`lucide-inline ${isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+            </button>
+          </div>
+          {scope && (
+            <div className="flex items-center gap-1 pl-6 text-[11px] text-muted">
+              <span>{t('pages.chat.assets.scope_label')}</span>
+              <span className="rounded px-1.5 py-0.5 bg-accent-subtle text-accent font-medium tabular-nums">{scope}</span>
+            </div>
+          )}
         </div>
         <div className="flex-1 min-h-0 overflow-auto py-1">{body}</div>
       </div>
