@@ -234,3 +234,21 @@ nav 右边缘（`trigRight=925 / navRight=925`，证明 `w-full` + spacer 真的
   未跑 `--platform linux` 交叉（本机就是 Linux，非 macOS 场景）
 - **未 push**（任务书与全局规矩都禁止）
 
+### 补记（存档之后）：这次是**直接验提交本身**，比上面的对照实验更强
+
+上面那张表验的是「我把语言文件从磁盘上拿掉会不会红」——那还是**树的状态**。
+存档之后我改成验**提交对象**，这才是「只 checkout 我这一个提交的人会不会红」的正解：
+
+```
+git worktree add --detach /tmp/wt-004-commit 86fd56b6b4   # 全新 checkout，无未跟踪文件
+npx vitest run src/i18n/keyReference.test.ts   → Test Files 1 passed / Tests 30 passed，exit 0
+npx vitest run src/test/UserMenu.test.tsx src/test/AccountSettingsPage.test.tsx \
+               src/test/ApiClient.refactor.surface.test.ts src/test/App.test.tsx
+                                              → Test Files 4 passed / Tests 306 passed，exit 0
+```
+
+`86fd56b6b4` 里**自带**那 5 个共享文件，所以干净检出即绿（这正是我把它们一起 add 的效果）。
+顺带自证了两件容易造假的事：`git cat-file -t 86fd56b6b4` → `commit`（对象真在库里），
+`git diff --cached --numstat` 在提交前逐行核过 16 个文件、未 staged 的只剩
+`docs/tasks/README.md`（别人的 58 增 27 删，按规矩没 add）。
+
