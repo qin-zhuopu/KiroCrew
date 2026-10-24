@@ -10107,7 +10107,24 @@
     "studio": "AI Studio",
     "global_menu": "全局菜单"
   },
+  "shell": {
+    "userMenu": {
+      "open_menu": "账号菜单",
+      "settings": "设置"
+    }
+  },
   "pages": {
+    "account": {
+      "title": "设置",
+      "iam_password": "IAM 密码",
+      "iam_password_help": "用于自动登录公司 IAM，保存在本机加密存储里。",
+      "iam_password_saved": "已保存",
+      "iam_password_not_saved": "未保存",
+      "iam_password_checking": "正在查询是否已保存密码…",
+      "iam_password_no_jc": "本机没有 jc 命令，无法保存密码。",
+      "save": "保存",
+      "saving": "保存中…"
+    },
     "agentsPage": {
       "auto_approved": "自动批准",
       "could_not_load_this_agent_s_configuration_skills": "无法加载此代理的配置 — 已隐藏技能以避免\n                        覆盖它们。请重新选择该代理后重试。",

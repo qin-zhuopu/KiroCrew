@@ -80,6 +80,7 @@ import AppIcon from './components/AppIcon'
 import { Lightbox } from './components/MarkdownRenderer'
 const SessionsPage = lazy(() => import('./pages/SessionsPage'))
 const StudioPage = lazy(() => import('./pages/StudioPage'))
+const AccountSettingsPage = lazy(() => import('./pages/AccountSettingsPage'))
 import GlobalNavMenu from './shell/GlobalNavMenu'
 import { useNotificationSheet, NotificationSheet } from './shell/notifications/notificationSheet'
 import LogsPage from './pages/LogsPage'
@@ -2868,6 +2869,9 @@ export default function App() {
             {/* Home: AI Studio (new project + project list), also at /studio. */}
             <Route path="/" element={<ErrorBoundary><Suspense fallback={null}><StudioPage /></Suspense></ErrorBoundary>} />
             <Route path="/studio" element={<ErrorBoundary><Suspense fallback={null}><StudioPage /></Suspense></ErrorBoundary>} />
+            {/* The owner's own credentials (IAM password, Kiro sign-in), kept off
+                /settings, which is the gateway's configuration. */}
+            <Route path="/account" element={<ErrorBoundary><Suspense fallback={null}><AccountSettingsPage /></Suspense></ErrorBoundary>} />
             <Route path="/chat/:slug?" element={<ErrorBoundary><ChatPage /></ErrorBoundary>} />
             <Route path="/orchestrated/:slug?" element={<OrchestratedRedirect />} />
             <Route path="/notifications" element={<ErrorBoundary><NotificationsPage /></ErrorBoundary>} />

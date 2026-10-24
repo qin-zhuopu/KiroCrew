@@ -4507,7 +4507,24 @@
     "studio": "AI Studio",
     "global_menu": "Global menu"
   },
+  "shell": {
+    "userMenu": {
+      "open_menu": "Account menu",
+      "settings": "Settings"
+    }
+  },
   "pages": {
+    "account": {
+      "title": "Settings",
+      "iam_password": "IAM password",
+      "iam_password_help": "Used to sign in to the company IAM automatically. Stored in this machine's encrypted store.",
+      "iam_password_saved": "Saved",
+      "iam_password_not_saved": "Not saved",
+      "iam_password_checking": "Checking whether a password is stored…",
+      "iam_password_no_jc": "This machine has no jc command, so the password cannot be stored.",
+      "save": "Save",
+      "saving": "Saving…"
+    },
     "aidlc": {
       "taskDetailPanel": {
         "depend_on_task": "Depend on Task {{n}}: {{title}}",

@@ -1,6 +1,7 @@
 import { LayoutGrid } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { i18nT } from '../i18n/t'
+import UserMenu from './UserMenu'
 
 /** Entries of the global top-bar menu. AI Studio is the only one for now. */
 const GLOBAL_NAV = [
@@ -14,7 +15,15 @@ const GLOBAL_NAV = [
 export default function GlobalNavMenu() {
   const { pathname } = useLocation()
   return (
-    <nav data-testid="global-nav" aria-label={i18nT('nav.global_menu')} className="items-center gap-1">
+    <nav
+      data-testid="global-nav"
+      aria-label={i18nT('nav.global_menu')}
+      // `w-full`: on desktop this nav is the top bar's ONLY visible child
+      // (index.css hides the rest), and it is sized to its content, so without
+      // it the spacer below has no free width to absorb and the user menu would
+      // sit right after the AI Studio link instead of at the far edge.
+      className="w-full items-center gap-1"
+    >
       {GLOBAL_NAV.map(item => {
         const Icon = item.icon
         const active = pathname === item.to || pathname.startsWith(item.to + '/') || (item.to === '/studio' && pathname === '/')
@@ -31,6 +40,9 @@ export default function GlobalNavMenu() {
           </NavLink>
         )
       })}
+      {/* Pushes the account entry to the far edge of the bar. */}
+      <span className="flex-1" />
+      <UserMenu />
     </nav>
   )
 }

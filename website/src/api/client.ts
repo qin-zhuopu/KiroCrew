@@ -35,6 +35,7 @@ import { createSystemEndpoints } from './client/system'
 import { createTelemetryEndpoints } from './client/telemetry'
 import { createChatEndpoints } from './client/chat'
 import { createOnboardingEndpoints } from './client/onboarding'
+import { createAccountEndpoints } from './client/account'
 import { createSecurityEndpoints } from './client/security'
 import { createRemoteAccessEndpoints } from './client/remoteAccess'
 import { createFeatureDiscoveryEndpoints } from './client/featureDiscovery'
@@ -97,6 +98,7 @@ export type {
   AgentImportSummary,
   AgentImportApplyResponse,
 } from './client/onboarding'
+export type { AccountMe, IamPasswordStatus } from './client/account'
 export type {
   DeniedCommandRule,
   DeniedUserRule,
@@ -1375,6 +1377,7 @@ const browserAndComputerUse = createBrowserAndComputerUseEndpoints(transport)
 const decisions = createDecisionsEndpoints(transport)
 const messaging = createMessagingEndpoints(transport)
 const autoResearch = createAutoResearchEndpoints(transport)
+const account = createAccountEndpoints(transport)
 
 // Spread in the order the methods have always had, so the key order is
 // unchanged. A key two segments both defined would silently take the later
@@ -1556,4 +1559,5 @@ export const api = {
   ...apps.fileMenu,
   ...artifacts.publishing,
   ...featureDiscovery.tips,
+  ...account.identityAndPassword,
 }

@@ -196,6 +196,7 @@ const API_KEY_ORDER = [
   'researchDelete', 'invokeFileMenuItem', 'artifactTeardown', 'publishProviders',
   'publishArtifactToCoreProvider', 'publishToProvider', 'deploySites', 'tipsNext', 'tipsStatus',
   'tipsFeedback',
+  'accountMe', 'iamPasswordStatus', 'saveIamPassword',
 ]
 
 const NESTED_KEY_ORDER: Record<string, string[]> = {
