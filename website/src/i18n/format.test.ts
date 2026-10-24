@@ -72,6 +72,20 @@ async function withLanguage(code: string, run: () => void | Promise<void>): Prom
   await run()
 }
 
+/**
+ * The non-English codes a test can actually land on.
+ *
+ * `activeLocale()` reads i18next's RESOLVED language, so a code with no catalog
+ * silently resolves back to `en`. A derived assertion over such a code therefore
+ * compares the formatter (English) against `Intl` asked for that dropped locale —
+ * two different locales, red for a reason that has nothing to do with the seam.
+ * Derived from `SUPPORTED_LANGUAGES` rather than listed, so adding or dropping a
+ * language needs no edit here.
+ */
+const NON_ENGLISH = SUPPORTED_LANGUAGES
+  .filter(l => !l.devOnly && l.code !== 'en')
+  .map(l => l.code)
+
 afterEach(async () => {
   await i18next.changeLanguage('en')
   __resetFormatterCache()
@@ -115,9 +129,10 @@ describe('fmtNumber', () => {
     // Golden (en): the app's baseline rendering.
     expect(fmtNumber(1234567.891)).toBe('1,234,567.891')
 
-    // Derived: de inverts separators, hi uses Indian grouping, bn uses Bengali
-    // digits. Deriving keeps this honest on a small-icu runtime.
-    for (const lng of ['de', 'hi', 'bn', 'ru']) {
+    // Derived: the expected string comes from the same locale's own NumberFormat,
+    // so this proves the app language reached Intl without hardcoding CLDR data.
+    // Deriving also keeps this honest on a small-icu runtime.
+    for (const lng of NON_ENGLISH) {
       await withLanguage(lng, () => {
         expect(fmtNumber(1234567.891)).toBe(new Intl.NumberFormat(lng).format(1234567.891))
       })
@@ -133,24 +148,30 @@ describe('fmtNumber', () => {
 describe('fmtPercent', () => {
   it('takes a ratio and lets the locale place the sign', async () => {
     expect(fmtPercent(0.4567)).toBe('46%') // golden (en)
-    await withLanguage('de', () => {
-      // de separates the % with a non-breaking space; derived so the exact
-      // space codepoint comes from CLDR rather than being guessed here.
-      expect(fmtPercent(0.4567)).toBe(
-        new Intl.NumberFormat('de', { style: 'percent', maximumFractionDigits: 0 }).format(0.4567),
-      )
-    })
+    // Derived per authored locale, so the exact spacing comes from CLDR rather
+    // than being guessed here — and a locale we do not ship cannot sneak in.
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        expect(fmtPercent(0.4567)).toBe(
+          new Intl.NumberFormat(lng, { style: 'percent', maximumFractionDigits: 0 }).format(0.4567),
+        )
+      })
+    }
   })
 })
 
 describe('fmtCurrency', () => {
   it('places the symbol per locale', async () => {
     expect(fmtCurrency(12.5)).toBe('$12.50') // golden (en)
-    await withLanguage('de', () => {
-      expect(fmtCurrency(12.5)).toBe(
-        new Intl.NumberFormat('de', { style: 'currency', currency: 'USD' }).format(12.5),
-      )
-    })
+    // Derived: zh-CN places `US$` before the amount, which is the CLDR fact
+    // being checked — symbol position per locale, not a hardcoded literal.
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        expect(fmtCurrency(12.5)).toBe(
+          new Intl.NumberFormat(lng, { style: 'currency', currency: 'USD' }).format(12.5),
+        )
+      })
+    }
   })
 })
 
@@ -165,17 +186,19 @@ describe('fmtUnit', () => {
   })
 
   it('translates the unit itself', async () => {
-    await withLanguage('de', () => {
-      // Byte-identical to Intl except for one documented deviation: a plain
-      // U+0020 inside the quantity is promoted to U+00A0 so a line can never
-      // break between the number and its unit. Which unit name and which
-      // separator STYLE still come entirely from CLDR — nothing is hardcoded,
-      // which is what this test exists to protect.
-      expect(fmtUnit(90, 'minute')).toBe(
-        new Intl.NumberFormat('de', { style: 'unit', unit: 'minute', unitDisplay: 'narrow' })
-          .format(90).replace(/ /g, '\u00A0'),
-      )
-    })
+    // Byte-identical to Intl except for one documented deviation: a plain
+    // U+0020 inside the quantity is promoted to U+00A0 so a line can never
+    // break between the number and its unit. Which unit name and which
+    // separator STYLE still come entirely from CLDR — nothing is hardcoded,
+    // which is what this test exists to protect.
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        expect(fmtUnit(90, 'minute')).toBe(
+          new Intl.NumberFormat(lng, { style: 'unit', unit: 'minute', unitDisplay: 'narrow' })
+            .format(90).replace(/ /g, '\u00A0'),
+        )
+      })
+    }
   })
 })
 
@@ -282,12 +305,14 @@ describe('fmtWeekday', () => {
   })
 
   it('keeps the index → weekday mapping stable regardless of language', async () => {
-    await withLanguage('de', () => {
-      expect(fmtWeekday(1)).toBe(
-        new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' })
-          .format(new Date(Date.UTC(2024, 0, 1))),
-      )
-    })
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        expect(fmtWeekday(1)).toBe(
+          new Intl.DateTimeFormat(lng, { weekday: 'short', timeZone: 'UTC' })
+            .format(new Date(Date.UTC(2024, 0, 1))),
+        )
+      })
+    }
   })
 
   it('supports long and narrow styles', () => {
@@ -322,9 +347,9 @@ describe('fmtRelative', () => {
   })
 
   it('words the same instant idiomatically per language', async () => {
-    // Derived. zh says 昨天, de vorgestern for two days — output CLDR produces
-    // and a template-literal ladder structurally cannot.
-    for (const lng of ['zh-CN', 'de', 'ru', 'bn']) {
+    // Derived. zh says 昨天 for one day and 2分钟前 for two — output CLDR
+    // produces and a template-literal ladder structurally cannot.
+    for (const lng of NON_ENGLISH) {
       await withLanguage(lng, () => {
         const rtf = new Intl.RelativeTimeFormat(lng, { numeric: 'auto', style: 'narrow' })
         expect(fmtRelative(at(86400), { now })).toBe(rtf.format(-1, 'day'))
@@ -516,17 +541,19 @@ describe('fmtBytes', () => {
   })
 
   it('localizes the unit and the separator', async () => {
-    await withLanguage('ru', () => {
-      // ru's separator is CLDR's, not ours. The one deviation is that a plain
-      // U+0020 is promoted to U+00A0 — see `fmtUnit`. ru already uses U+00A0
-      // here, so this locale is unchanged by that; the normalization is applied
-      // to both sides so the test states the rule rather than the locale's luck.
-      expect(fmtBytes(1500)).toBe(
-        new Intl.NumberFormat('ru', {
-          style: 'unit', unit: 'kilobyte', unitDisplay: 'narrow', maximumFractionDigits: 1,
-        }).format(1.5).replace(/ /g, '\u00A0'),
-      )
-    })
+    // The separator is CLDR's, not ours. The one deviation is that a plain
+    // U+0020 is promoted to U+00A0 — see `fmtUnit`. zh-CN already uses U+00A0
+    // here, so this locale is unchanged by that; the normalization is applied
+    // to both sides so the test states the rule rather than the locale's luck.
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        expect(fmtBytes(1500)).toBe(
+          new Intl.NumberFormat(lng, {
+            style: 'unit', unit: 'kilobyte', unitDisplay: 'narrow', maximumFractionDigits: 1,
+          }).format(1.5).replace(/ /g, '\u00A0'),
+        )
+      })
+    }
   })
 
   it('renders a non-finite size as an em dash', () => {
@@ -565,14 +592,17 @@ describe('collator / compareText', () => {
   })
 
   it('sorts per the active language', async () => {
-    // Derived: de and sv disagree about ä; asserting against the language's own
-    // collator proves the app language reached Intl.
-    await withLanguage('de', () => {
-      const words = ['zeta', 'ärger', 'apfel']
-      expect([...words].sort(compareText)).toEqual(
-        [...words].sort(new Intl.Collator('de', { numeric: true, sensitivity: 'base' }).compare),
-      )
-    })
+    // Derived: zh-CN sorts Han by pinyin while the codepoint order differs, so
+    // asserting against the language's own collator proves the app language
+    // reached Intl instead of a byte sort.
+    for (const lng of NON_ENGLISH) {
+      await withLanguage(lng, () => {
+        const words = ['杭州', '北京', '上海']
+        expect([...words].sort(compareText)).toEqual(
+          [...words].sort(new Intl.Collator(lng, { numeric: true, sensitivity: 'base' }).compare),
+        )
+      })
+    }
   })
 
   it('exposes the raw collator for callers needing other options', () => {

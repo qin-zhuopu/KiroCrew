@@ -12,6 +12,24 @@ export function projectTypeLabel(scope: string | null | undefined): string {
   return scope
 }
 
+/**
+ * Full literal keys, indexed by project type.
+ *
+ * A key assembled at runtime is invisible to every static tool, so
+ * `dynamicKeys.test.ts` forbids assembling one. `as const` on the literal map keeps
+ * both keys greppable and extractable while the lookup stays a single expression.
+ * Same shape as `UPDATE_ERROR_KEYS` in pages/settings/AboutPanel.tsx.
+ */
+const LABEL_KEY = {
+  prototype: 'components.projectType.prototype',
+  app: 'components.projectType.app',
+} as const
+
+const HINT_KEY = {
+  prototype: 'components.projectType.prototype_hint',
+  app: 'components.projectType.app_hint',
+} as const
+
 /** Two-option segmented switch; each option explains itself on hover. */
 export default function ProjectTypeSwitch({ value, onChange, testId, disabled }: {
   value: ProjectType
@@ -30,11 +48,11 @@ export default function ProjectTypeSwitch({ value, onChange, testId, disabled }:
           aria-checked={value === t}
           disabled={disabled}
           data-testid={`${testId}-${t}`}
-          title={i18nT(`components.projectType.${t}_hint`)}
+          title={i18nT(HINT_KEY[t])}
           onClick={() => onChange(t)}
           className={`rounded px-2.5 py-0.5 text-[12px] font-medium cursor-pointer border-none ${value === t ? 'bg-accent text-accent-fg' : 'bg-transparent text-muted hover:text-text'}`}
         >
-          {i18nT(`components.projectType.${t}`)}
+          {i18nT(LABEL_KEY[t])}
         </button>
       ))}
     </div>

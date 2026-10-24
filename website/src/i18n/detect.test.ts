@@ -140,14 +140,12 @@ describe('detectBrowserLanguage — exact vs loose precedence', () => {
   })
 
   it('treats a regional variant of a region-less catalog as CONFIDENT', () => {
-    // `fr-FR`/`pt-BR`/`es-MX` name a language we ship whose catalog carries no
+    // `en-GB`/`en-AU` name a language we ship whose catalog carries no
     // region of its own, so there is no sibling catalog to confuse them with —
     // they must win outright over an earlier tag's loose script fallback.
-    withLanguages(['fr-FR', 'zh-Hant'], () => expect(detectBrowserLanguage()).toBe('fr'))
-    withLanguages(['pt-BR'], () => expect(detectBrowserLanguage()).toBe('pt'))
-    withLanguages(['es-MX', 'zh-TW'], () => expect(detectBrowserLanguage()).toBe('es'))
-    withLanguages(['ja-JP', 'zh-TW'], () => expect(detectBrowserLanguage()).toBe('ja'))
-    withLanguages(['ko-KR', 'zh-TW'], () => expect(detectBrowserLanguage()).toBe('ko'))
+    withLanguages(['en-GB', 'zh-Hant'], () => expect(detectBrowserLanguage()).toBe('en'))
+    withLanguages(['en-AU'], () => expect(detectBrowserLanguage()).toBe('en'))
+    withLanguages(['en-US', 'zh-TW'], () => expect(detectBrowserLanguage()).toBe('en'))
   })
 
   it('takes the highest-ranked loose match when several match loosely', () => {

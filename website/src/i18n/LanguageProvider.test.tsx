@@ -163,10 +163,10 @@ describe('LanguageProvider', () => {
     await waitFor(() => expect(document.documentElement.lang).toBe('en'))
   })
 
-  // A regional tag must land on the bare code, or the locale-specific font
-  // override keyed on it — `html:lang(ja)`, `html:lang(ko)` — never matches and
-  // Kana / Hangul fall through to the untagged OS cascade instead of their aliases.
-  it.each([['ja-JP', 'ja'], ['ko-KR', 'ko']])(
+  // A regional tag must land on the exact catalog code, or the locale-specific
+  // font override keyed on it — `html:lang(zh-CN)` — never matches and Han
+  // fall through to the untagged OS cascade instead of their aliases.
+  it.each([['zh-Hans-CN', 'zh-CN'], ['zh-cn', 'zh-CN']])(
     'normalizes the %s browser tag for the locale-specific font override',
     async (tag, expected) => {
       vi.spyOn(navigator, 'languages', 'get').mockReturnValue([tag])

@@ -32,9 +32,12 @@ describe('i18nT plain-call cache', () => {
   it('answers in the new language after a switch', async () => {
     i18next.addResource('en', 'translation', KEY, 'hello')
     expect(i18nT(KEY)).toBe('hello')
-    i18next.addResourceBundle('fr', 'translation', { test: { i18nTCache: { [`k${n}`]: 'bonjour' } } }, true, true)
-    await i18next.changeLanguage('fr')
-    expect(i18nT(KEY)).toBe('bonjour')
+    // zh-CN, not a dropped locale: `init({ supportedLngs })` makes an unregistered
+    // code fall back to `en`, so switching to one would leave the language where
+    // it was and this would assert that a switch happened when none did.
+    i18next.addResourceBundle('zh-CN', 'translation', { test: { i18nTCache: { [`k${n}`]: '你好' } } }, true, true)
+    await i18next.changeLanguage('zh-CN')
+    expect(i18nT(KEY)).toBe('你好')
     await i18next.changeLanguage('en')
     expect(i18nT(KEY)).toBe('hello')
   })

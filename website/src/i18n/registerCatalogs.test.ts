@@ -15,8 +15,14 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
-/** A catalog shaped like the real ones, small enough to assert on exactly. */
-const GERMAN = { translation: { 'settings.display.view': 'Ansicht' } }
+/**
+ * A catalog shaped like the real ones, small enough to assert on exactly. It uses
+ * an authored non-English code on purpose: `initI18n` runs the requested code
+ * through `resolveLanguage`, which drops anything outside `SUPPORTED_CODES`
+ * back to `en` — so a code we no longer ship would make these assert that the
+ * registry worked while the language never resolved at all.
+ */
+const ZH_CN = { translation: { 'settings.display.view': '视图' } }
 
 afterEach(() => {
   vi.doUnmock('i18next')
@@ -53,21 +59,21 @@ describe('registerCatalogs before initI18n — the production boot path', () => 
   it('registers a language that initI18n then resolves', async () => {
     const { registerCatalogs, initI18n, i18next } = await freshI18n()
 
-    registerCatalogs({ de: GERMAN })
-    initI18n('de')
+    registerCatalogs({ 'zh-CN': ZH_CN })
+    initI18n('zh-CN')
 
-    expect(i18next.language).toBe('de')
-    expect(i18next.t('settings.display.view')).toBe('Ansicht')
+    expect(i18next.language).toBe('zh-CN')
+    expect(i18next.t('settings.display.view')).toBe('视图')
   })
 
   it('keeps English, so registering does not displace the seeded catalog', async () => {
     const { registerCatalogs, initI18n, i18next } = await freshI18n()
 
-    registerCatalogs({ de: GERMAN })
+    registerCatalogs({ 'zh-CN': ZH_CN })
     initI18n('en')
 
     // Asserted on a key this test did NOT supply, and on its real English value:
-    // a key from GERMAN would still resolve if the seed had been replaced, and a
+    // a key from ZH_CN would still resolve if the seed had been replaced, and a
     // not-the-raw-key check would pass on any non-empty fallback.
     expect(i18next.t('app.changelog')).toBe('Changelog')
   })
@@ -75,12 +81,12 @@ describe('registerCatalogs before initI18n — the production boot path', () => 
   it('merges into a language already present instead of replacing it', async () => {
     const { registerCatalogs, initI18n, i18next } = await freshI18n()
 
-    registerCatalogs({ de: GERMAN })
-    registerCatalogs({ de: { translation: { 'chat.composer.send': 'Senden' } } })
-    initI18n('de')
+    registerCatalogs({ 'zh-CN': ZH_CN })
+    registerCatalogs({ 'zh-CN': { translation: { 'chat.composer.send': '发送' } } })
+    initI18n('zh-CN')
 
-    expect(i18next.t('settings.display.view')).toBe('Ansicht')
-    expect(i18next.t('chat.composer.send')).toBe('Senden')
+    expect(i18next.t('settings.display.view')).toBe('视图')
+    expect(i18next.t('chat.composer.send')).toBe('发送')
   })
 })
 
@@ -91,10 +97,10 @@ describe('registerCatalogs after initI18n — the vitest path', () => {
     initI18n('en')
     expect(i18next.isInitialized).toBe(true)
 
-    registerCatalogs({ de: GERMAN })
-    await i18next.changeLanguage('de')
+    registerCatalogs({ 'zh-CN': ZH_CN })
+    await i18next.changeLanguage('zh-CN')
 
-    expect(i18next.t('settings.display.view')).toBe('Ansicht')
+    expect(i18next.t('settings.display.view')).toBe('视图')
   })
 })
 

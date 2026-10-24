@@ -161,8 +161,10 @@ function scan(source: string): Duplicate[] {
 describe('locale catalogs have no duplicate keys', () => {
   it('found catalogs to check', () => {
     // A floor, not an exact count: the point is to catch a directory read that
-    // silently matched nothing, which would make every case below vacuous.
-    expect(CATALOG_FILES.length).toBeGreaterThan(5)
+    // silently matched nothing, which would make every case below vacuous. Two is
+    // the smallest set that is not vacuous — English plus one translation — so it
+    // does not have to be re-numbered every time a language is added or dropped.
+    expect(CATALOG_FILES.length).toBeGreaterThanOrEqual(2)
   })
 
   it.each(CATALOG_FILES)('%s defines each key at most once per object', name => {

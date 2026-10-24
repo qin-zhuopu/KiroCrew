@@ -322,8 +322,10 @@ const CALL_SITES = findCallSites()
 describe('every entry point that boots i18n registers all languages', () => {
   it('has a catalog per authored language to scan for', () => {
     // Without this the main assertion is satisfiable by an empty language set, which
-    // is exactly the vacuous pass a guard is written to avoid.
-    expect(ALL_LANGUAGES.size).toBeGreaterThanOrEqual(12)
+    // is exactly the vacuous pass a guard is written to avoid. Two is the smallest
+    // set where "reaches every language" means anything at all, so the floor survives
+    // a language being added or dropped.
+    expect(ALL_LANGUAGES.size).toBeGreaterThanOrEqual(2)
   })
 
   it('reaches every tree that holds an entry, not just src/', () => {

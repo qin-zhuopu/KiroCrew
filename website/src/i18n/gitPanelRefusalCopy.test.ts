@@ -127,8 +127,10 @@ function value(catalog: Record<string, unknown>, key: string): string {
 describe('gitPanel filter-refusal copy family (#12080)', () => {
   it('scans every shipped catalog', () => {
     // A green suite that resolved no catalogs would pass every assertion below
-    // vacuously, which is the failure this whole file exists to prevent.
-    expect(LOCALES.length).toBeGreaterThanOrEqual(13)
+    // vacuously, which is the failure this whole file exists to prevent. Two is the
+    // smallest non-vacuous set — English plus one translation — so it stays correct
+    // as the authored language set changes size.
+    expect(LOCALES.length).toBeGreaterThanOrEqual(2)
     expect(LOCALES.map(([lang]) => lang)).toContain(DEFAULT)
   })
 

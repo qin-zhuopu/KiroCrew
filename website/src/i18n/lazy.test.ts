@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 import { CATALOGS } from './catalogs'
-import ja from './locales/ja.json'
+import zhCN from './locales/zh-CN.json'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -59,7 +59,7 @@ describe('lazy catalog loading', () => {
     const { initI18n, i18next } = await freshLazy()
     initI18n('en')
 
-    expect(i18next.hasResourceBundle('ja', 'translation')).toBe(false)
+    expect(i18next.hasResourceBundle('zh-CN', 'translation')).toBe(false)
   })
 
   it('loads the catalog before switching, so the first repaint is translated', async () => {
@@ -68,31 +68,31 @@ describe('lazy catalog loading', () => {
     const seen: string[] = []
     i18next.on('languageChanged', () => { seen.push(i18next.t('settings.secrets.title')) })
 
-    await changeLanguage('ja')
+    await changeLanguage('zh-CN')
 
-    const expected = (ja as { settings: { secrets: { title: string } } }).settings.secrets.title
-    expect(i18next.language).toBe('ja')
+    const expected = (zhCN as { settings: { secrets: { title: string } } }).settings.secrets.title
+    expect(i18next.language).toBe('zh-CN')
     expect(seen).toEqual([expected])
   })
 
   it('serves the stored language at boot once ensureCatalog resolves', async () => {
     const { initI18n, ensureCatalog, i18next } = await freshLazy()
-    initI18n('ja')
+    initI18n('zh-CN')
 
     await ensureCatalog(i18next.language)
 
-    const expected = (ja as { settings: { secrets: { title: string } } }).settings.secrets.title
+    const expected = (zhCN as { settings: { secrets: { title: string } } }).settings.secrets.title
     expect(i18next.t('settings.secrets.title')).toBe(expected)
   })
 
   it('shares one fetch between concurrent requests for a language', async () => {
     const { initI18n, ensureCatalog, setCatalogLoader } = await freshLazy()
     initI18n('en')
-    const loader = vi.fn(async () => ({ settings: { display: { view: 'Ansicht' } } }))
+    const loader = vi.fn(async () => ({ settings: { display: { view: '视图' } } }))
     setCatalogLoader(loader)
 
-    await Promise.all([ensureCatalog('de'), ensureCatalog('de')])
-    await ensureCatalog('de')
+    await Promise.all([ensureCatalog('zh-CN'), ensureCatalog('zh-CN')])
+    await ensureCatalog('zh-CN')
 
     expect(loader).toHaveBeenCalledTimes(1)
   })
@@ -101,14 +101,14 @@ describe('lazy catalog loading', () => {
     const { initI18n, changeLanguage, setCatalogLoader, i18next } = await freshLazy()
     initI18n('en')
     const slow = deferred<Record<string, unknown>>()
-    setCatalogLoader(async lng => (lng === 'de' ? slow.promise : { x: lng }))
+    setCatalogLoader(async lng => (lng === 'zh-CN' ? slow.promise : { x: lng }))
 
-    const first = changeLanguage('de')
-    await changeLanguage('fr')
-    slow.resolve({ settings: { display: { view: 'Ansicht' } } })
+    const first = changeLanguage('zh-CN')
+    await changeLanguage('en-XA')
+    slow.resolve({ settings: { display: { view: '视图' } } })
     await first
 
-    expect(i18next.language).toBe('fr')
+    expect(i18next.language).toBe('en-XA')
   })
 
   it('keeps the current language and reports when a catalog fails to load', async () => {
@@ -117,13 +117,13 @@ describe('lazy catalog loading', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     setCatalogLoader(async () => { throw new Error('chunk 404') })
 
-    await changeLanguage('de')
+    await changeLanguage('zh-CN')
 
-    // The store still only holds English, so the language must not claim German.
+    // The store still only holds English, so the language must not claim Chinese.
     expect(i18next.language).toBe('en')
     expect(i18next.t('settings.secrets.title')).toBe('Secrets Vault')
     expect(error).toHaveBeenCalled()
-    await expect(ensureCatalog('de')).resolves.toBe(false)
+    await expect(ensureCatalog('zh-CN')).resolves.toBe(false)
   })
 
   it('resolves true when the catalog is present or nothing needs loading', async () => {
@@ -131,10 +131,10 @@ describe('lazy catalog loading', () => {
     initI18n('en')
 
     await expect(ensureCatalog('en')).resolves.toBe(true)
-    await expect(ensureCatalog('ja')).resolves.toBe(true)
+    await expect(ensureCatalog('zh-CN')).resolves.toBe(true)
     // Already registered: no second fetch, still true.
     setCatalogLoader(async () => { throw new Error('must not be called') })
-    await expect(ensureCatalog('ja')).resolves.toBe(true)
+    await expect(ensureCatalog('zh-CN')).resolves.toBe(true)
   })
 
   it('retries the loader on the next switch after a failure', async () => {
@@ -145,27 +145,27 @@ describe('lazy catalog loading', () => {
     setCatalogLoader(async () => {
       attempts += 1
       if (attempts === 1) throw new Error('chunk 404')
-      return { settings: { secrets: { title: 'Geheimnis-Tresor' } } }
+      return { settings: { secrets: { title: '密钥保险库' } } }
     })
 
-    await changeLanguage('de')
+    await changeLanguage('zh-CN')
     expect(i18next.language).toBe('en')
 
-    await changeLanguage('de')
+    await changeLanguage('zh-CN')
 
     expect(attempts).toBe(2)
-    expect(i18next.language).toBe('de')
-    expect(i18next.t('settings.secrets.title')).toBe('Geheimnis-Tresor')
+    expect(i18next.language).toBe('zh-CN')
+    expect(i18next.t('settings.secrets.title')).toBe('密钥保险库')
   })
 
   it('recognises only hashed catalog chunk errors', async () => {
     const { isCatalogChunkError } = await freshLazy()
 
     expect(isCatalogChunkError(
-      new Error('Failed to fetch dynamically imported module: https://example.test/assets/de-a1B2_c-D.js'),
+      new Error('Failed to fetch dynamically imported module: https://example.test/assets/zh-CN-a1B2_c-D.js'),
     )).toBe(true)
     expect(isCatalogChunkError(
-      new Error('error loading dynamically imported module: https://example.test/assets/zh-CN-1234abcd.js?old=1'),
+      new Error('error loading dynamically imported module: https://example.test/assets/en-XA-1234abcd.js?old=1'),
     )).toBe(true)
     expect(isCatalogChunkError(
       new Error('Failed to fetch dynamically imported module: https://example.test/assets/Settings-1234abcd.js'),
@@ -181,7 +181,7 @@ describe('lazy catalog failure reporting', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     setCatalogLoader(async () => { throw new Error('chunk 404') })
 
-    await expect(changeLanguage('de')).resolves.toBe(false)
+    await expect(changeLanguage('zh-CN')).resolves.toBe(false)
     expect(i18next.language).toBe('en')
   })
 
@@ -192,7 +192,7 @@ describe('lazy catalog failure reporting', () => {
     setCatalogLoader(() => new Promise(() => {}))
 
     expect(CATALOG_LOAD_TIMEOUT_MS).toBe(4_000)
-    const switching = changeLanguage('de')
+    const switching = changeLanguage('zh-CN')
     await vi.advanceTimersByTimeAsync(CATALOG_LOAD_TIMEOUT_MS)
 
     await expect(switching).resolves.toBe(false)
