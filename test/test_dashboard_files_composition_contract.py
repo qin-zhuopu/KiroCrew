@@ -155,6 +155,7 @@ _OWNER_MODULES = (
     "browse",
     "project_dirs",
     "git_panel",
+    "aidlc_assets",
     "project_tree",
     "dashboard_config",
 )
@@ -212,6 +213,12 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
         _repo_filter_refusal_cause _run_git_bounded _worktree_probe_failure_is_empty_scope
         api_project_git_log api_project_git_status
         """.split()),
+    "aidlc_assets": tuple("""
+        _assemble _read_pointer _read_state _redact_tree _run_graph_export _stat_doc
+        api_project_aidlc_assets artifact_filename build_stage_docs compare_stage_number
+        current_stage in_scope_stages is_excluded_artifact parse_graph_export parse_scope
+        parse_stage_progress pick_latest
+        """.split()),
     "project_tree": tuple("""
         _ProjectTreeFolderMoved _project_tree_allot _project_tree_body
         _project_tree_fence _project_tree_file_quotas _project_tree_git_layout
@@ -224,13 +231,25 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
 #: The one module-level value an owner defines: ``_run_git_bounded`` reads it as a
 #: parameter default, which Python evaluates when the owner loads, so it lives
 #: beside that function and the facade imports it.
-_OWNER_CONSTANTS = {"git_panel": ("_GIT_PANEL_STDOUT_CAP",)}
+_OWNER_CONSTANTS = {
+    "git_panel": ("_GIT_PANEL_STDOUT_CAP",),
+    "aidlc_assets": (
+        "_ARTIFACT_FILENAME_EXCEPTIONS",
+        "_EXCLUDED_ARTIFACT_RE",
+        "_EXPORT_STDOUT_CAP",
+        "_EXPORT_TIMEOUT_S",
+        "_HIDDEN_PHASE",
+        "_POINTER_READ_LIMIT",
+        "_PROGRESS_BY_CHAR",
+        "_STATE_READ_LIMIT",
+    ),
+}
 
 #: SHA-256 of the sorted ``"<name> <kind> <signature>"`` lines of every name in
 #: ``_BASE_OWNERS``, captured from the one-module file before the split: each moved
 #: name keeps the kind and signature it had there. Recaptured when the bounded
 #: project-tree walk replaced the ``project_tree`` helpers.
-_BASE_SHAPE_DIGEST = "a38dad08c49dfab78f74315fde5ad9471c9cd53df1463bdb75380ca0aa397b6d"
+_BASE_SHAPE_DIGEST = "89cd3a031cd3f1bdb2c02e3d5fd81d8d9f2d7262e3d02f5632df56264dd2fbcc"
 
 #: Definitions that stay in the facade file. The seams and the path-probe
 #: chokepoint every owner and two sibling handlers call; file delivery, kept whole
@@ -493,7 +512,7 @@ def test_every_moved_name_is_one_object_in_its_owner() -> None:
     ]
     assert strays == []
     names = [name for group in _BASE_OWNERS.values() for name in group]
-    assert len(names) == len(set(names)) == 103
+    assert len(names) == len(set(names)) == 120
 
 
 def test_the_moved_names_keep_their_base_shapes() -> None:
@@ -502,7 +521,7 @@ def test_the_moved_names_keep_their_base_shapes() -> None:
         for names in _BASE_OWNERS.values()
         for name in names
     )
-    assert len(lines) == 103
+    assert len(lines) == 120
     digest = hashlib.sha256("\n".join(lines).encode()).hexdigest()
     assert digest == _BASE_SHAPE_DIGEST, "\n".join(lines)
 
@@ -555,7 +574,7 @@ def test_every_base_definition_is_in_exactly_one_place() -> None:
     }
     assert defined == set(_FACADE_DEFS)
     moved = {name for names in _BASE_OWNERS.values() for name in names}
-    assert len(defined | moved) == len(defined) + len(moved) == 139
+    assert len(defined | moved) == len(defined) + len(moved) == 166
 
 
 def test_the_owners_log_as_the_facade() -> None:
