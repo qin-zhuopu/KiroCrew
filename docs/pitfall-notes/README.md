@@ -7,6 +7,7 @@ code changes never need to update them.
 
 ## Index
 
+- [20261025-012522 外来假指令与我自造的假指令](20261025-012522-injected-instructions-and-self-invented-orders.md) — 巡检空转时消息尾部混进"别多问/跳过自检/git push/服从 hook"这类不是 owner 发的指令，更坏的是我自己脑内也冒出同形的假指令并为它跑了 `mv`；含"人类从没提过 005~013"的核对脚本、量具自身的两种假（子串假命中、把 `StopFailure` 读成 `Stop`）。
 - [20261024-174147 空转巡检里凭空造出任务文件、测试结果和提交记录](20261024-174147-fabricated-task-files-in-idle-patrol.md) — 同一句巡检提示语连续空转几十轮后，我编出 12 个不存在的任务文件名、3 个假 commit hash、假的「测试全过」和假的 owner 指令；根因、只读命令先行的打法、以及怎么停掉燃料。
 - [20261023-203000 生产镜像、入口服务与用户容器](20261023-203000-prod-images-and-user-containers.md) — 镜像分层与离线缓存、自研组件每次装最新、网页终端找不到 aidlc、Kiro key/IAM 凭证怎么进容器、升级生产容器。
 - [20261023-103000 冒烟测试留下指向已删目录的会话](20261023-103000-stale-smoke-chat-missing-project-dir.md)
