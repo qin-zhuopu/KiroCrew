@@ -36,11 +36,19 @@ m.REPLIES                         # 页面上已完成的助手回复数（js �
 
 ## 生产容器（跑真实流程用，和开发容器互不影响）
 - 网址 `https://aicoding-<工号>.gb10.jereh-pe.cn/`，容器 `kirocrew-prod-<工号>`，数据盘 `kirocrew-prod-<工号>-home`；打包好的程序，不挂源码、无 Vite。
-- 出镜像（在干净的 worktree 里，别用主工作区，那里有别人没提交的 docker 改动）：
-  `git worktree add --detach ../KiroCrew-wt-prod <commit>`（已存在就 `git checkout --detach <commit>`）→
-  `website/node_modules` 软链主仓 → `cd website && npx vite build` → `cp -r website/dist src/kiro_crew/static/dist` →
-  `../KiroCrew/.venv/bin/python -m build --wheel --no-isolation` → 拷 `dist/kirocli-bin/arm64`、`dist/node-cache`、`dist/aidlc-cache` →
-  `docker build -f docker/Dockerfile.localdev -t kirocrew:prod-<sha> .`
-- 起容器：`docker/prod-user-container.sh <工号> kirocrew:prod-<sha>`；验收：`docker/dev-smoke-cdp.py <工号> --prefix aicoding --container kirocrew-prod-<工号>`。
+- **只从发布分支出镜像**：当前是 `release/v0.9.0`。出镜像前这个分支必须已全部提交（`git status` 为空）并已推到 bitbucket。
+  主工作区干净且就在这个分支上时，直接在主工作区打，不用另开 worktree；主工作区有别人没提交的改动时，才另开
+  `git worktree add --detach ../KiroCrew-wt-prod-build <commit>` 去打，绝不覆盖别人的改动。
+- 出镜像：`cd website && npx vite build` → `rm -rf src/kiro_crew/static/dist && cp -r website/dist src/kiro_crew/static/dist` →
+  `.venv/bin/python -m build --wheel --no-isolation`（`dist/` 里只能留一个 wheel）→
+  `docker build -f docker/Dockerfile.localdev --build-arg KIROCREW_VERSION=<版本> --build-arg VCS_REF=<完整sha> -t <镜像名> .`
+
+### 版本号与镜像名（统一规范）
+- 版本号 `v0.9.<N>`：N 取 Harbor 上 `base/kirocrew` 已有的最大号 +1（查 Harbor API，别凭记忆）。
+- 一次出镜像打 **三个** Harbor 名，指向同一个镜像：`harbor.jereh.cn/base/kirocrew:v0.9.<N>`、`:v0.9.<N>-arm64`、`:v0.9.<N>-<短sha>`。
+- 同一个提交再打一个 git 标签 `v0.9.<N>`，推到 bitbucket。这样镜像名、git 标签、镜像里的 `org.opencontainers.image.revision` 三处对得上。
+- 推完用 Harbor API 核对三个名都在：`GET /api/v2.0/projects/base/repositories/kirocrew/artifacts?with_tag=true`（凭据在 `~/.docker/config.json`）。
+- **生产容器一律用 Harbor 上的 `v0.9.<N>` 名起**，不用本地临时名（`kirocrew:prod-<sha>` 这类不再用）。看容器跑的哪个版本：`docker inspect kirocrew-prod-<工号> --format '{{.Config.Image}}'`。
+- 起容器：`docker/prod-user-container.sh <工号> harbor.jereh.cn/base/kirocrew:v0.9.<N>`；验收：`docker/dev-smoke-cdp.py <工号> --prefix aicoding --container kirocrew-prod-<工号>`。
 - 升级：出新镜像后 `docker rm -f kirocrew-prod-<工号>` 再跑起容器脚本（**不删数据盘**，数据保留）。
 - 镜像分层：底层 `docker/Dockerfile.base`（apt、Node、Playwright+Chromium，全本地缓存，`docker/build-dev-base.sh` 推送）→ `docker/Dockerfile.localdev`（kiro-cli、wheel、jc@dev 与 aidlc 每次装最新）。详见 `docs/pitfall-notes/20261023-203000-prod-images-and-user-containers.md`。

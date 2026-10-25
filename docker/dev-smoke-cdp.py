@@ -165,11 +165,12 @@ def main() -> int:
         step("4 plain chat answers, in Chinese", ok and cjk(reply) >= 5, reply.replace("\n", " ")[:80])
 
         folder = f"smoke-{int(time.time())}"
-        # 5a: New project on the Studio page opens the same name-only form.
+        # 5a: New project on the Studio page opens the minimal form: a project
+        # description (the name is made from it), not the name field.
         tab.goto(f"{base}/")
         tab.wait("!!document.querySelector('[data-testid=studio-new-project]')", 60)
         tab.js("document.querySelector('[data-testid=studio-new-project]').click(),1")
-        form_ok = tab.wait("!!document.querySelector('[data-testid=folder-config-name]')", 15)
+        form_ok = tab.wait("!!document.querySelector('[data-testid=folder-config-description]')", 15)
         tab.js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})),1")
         step("5a Studio 'New project' opens the folder form", bool(form_ok))
         # Project type: the default switch drives the form's starting choice.
