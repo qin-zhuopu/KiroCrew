@@ -51,4 +51,7 @@ m.REPLIES                         # 页面上已完成的助手回复数（js �
 - **生产容器一律用 Harbor 上的 `v0.9.<N>` 名起**，不用本地临时名（`kirocrew:prod-<sha>` 这类不再用）。看容器跑的哪个版本：`docker inspect kirocrew-prod-<工号> --format '{{.Config.Image}}'`。
 - 起容器：`docker/prod-user-container.sh <工号> harbor.jereh.cn/base/kirocrew:v0.9.<N>`；验收：`docker/dev-smoke-cdp.py <工号> --prefix aicoding --container kirocrew-prod-<工号>`。
 - 升级：出新镜像后 `docker rm -f kirocrew-prod-<工号>` 再跑起容器脚本（**不删数据盘**，数据保留）。
+- **aidlc 或镜像升级后，每个容器都要刷新**：`docker/refresh-user-aidlc.sh <容器名>`（起容器脚本已自动调用；开发容器重启后手动跑）。
+  数据盘上有两样东西不跟镜像走：开发容器 `~/.local` 里的 aidlc 和 jc（重装到最新），以及每个项目里建项目时放进去的 aidlc 文件
+  （`aidlc config --yes` 刷新，只增改框架文件，不删东西）。用户自己改过的框架文件会报 `config conflict`，脚本不强改，列出来交给用户决定。
 - 镜像分层：底层 `docker/Dockerfile.base`（apt、Node、Playwright+Chromium，全本地缓存，`docker/build-dev-base.sh` 推送）→ `docker/Dockerfile.localdev`（kiro-cli、wheel、jc@dev 与 aidlc 每次装最新）。详见 `docs/pitfall-notes/20261023-203000-prod-images-and-user-containers.md`。

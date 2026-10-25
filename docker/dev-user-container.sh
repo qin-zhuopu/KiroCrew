@@ -58,12 +58,11 @@ if [ -d "$MODEL_DIR" ]; then
     docker cp "$MODEL_DIR" "$NAME:/home/kirocrew/.semantic_search/models/"
     docker exec -u root "$NAME" chown -R kirocrew:kirocrew /home/kirocrew/.semantic_search
 fi
-# aidlc, into the user's home (persists on the volume).
-docker exec "$NAME" sh -c 'env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy sh -c "curl -fsSL https://minio-api.jereh.cn/base/citizen/aidlc/install.sh | sh"' >/dev/null
+# aidlc and jc (newest releases) into the user's home, which persists on the
+# volume; refresh-user-aidlc.sh also brings existing projects up to date.
+"$R/docker/refresh-user-aidlc.sh" "$NAME"
 # Machine-wide commands for every shell in the container (also the agent's):
 # aidlc from the user's install, jc/jereh/jereh-cli from the newest Nexus dev release.
-# jc: the newest dev release from Nexus, like the production image.
-docker exec "$NAME" sh -c 'env -u HTTP_PROXY -u HTTPS_PROXY /opt/node/bin/npm i -g --prefix /home/kirocrew/.local --no-fund --no-audit --registry https://nexus.jereh.cn/repository/npm-public/ @jereh/jereh-cli@dev >/dev/null'
 docker exec -u root "$NAME" sh -c 'ln -sf /home/kirocrew/.local/bin/aidlc /usr/local/bin/aidlc
 ln -sf /opt/node/bin/node /usr/local/bin/node; ln -sf /opt/node/bin/npm /usr/local/bin/npm
 for n in jc jereh jereh-cli; do printf "#!/bin/sh\\nexec /opt/node/bin/node /home/kirocrew/.local/lib/node_modules/@jereh/jereh-cli/dist/jereh-cli.js \\"\\$@\\"\\n" > /usr/local/bin/$n; chmod 755 /usr/local/bin/$n; done'

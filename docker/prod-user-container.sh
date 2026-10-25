@@ -71,6 +71,9 @@ if [ -n "${KIROCREW_IAM_ID_TOKEN_FILE:-}" ] && [ -f "$KIROCREW_IAM_ID_TOKEN_FILE
         echo "WARNING: could not store the IAM id token in jc env"
     fi
 fi
+# Projects on a kept volume still carry the AI-DLC files of the release they
+# were set up with; bring them up to the image's aidlc.
+"$R/docker/refresh-user-aidlc.sh" "$NAME"
 docker restart "$NAME" >/dev/null
 docker exec nginx-proxy docker-gen -notify "nginx -s reload" /app/nginx.tmpl /etc/nginx/conf.d/default.conf >/dev/null 2>&1 || true
 echo "started $NAME ($IMAGE): https://$DOMAIN/"
