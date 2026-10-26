@@ -43,11 +43,13 @@ if TYPE_CHECKING:  # resolved against handlers.files globals at runtime
         _match_known_project_for,
         _sel,
         _slot_project_snapshot,
+        combined_label,
         is_sensitive_path,
         popen_limited,
         redact,
         safe_read_prefix,
         sandboxed_spawn_argv,
+        work_mode_label,
     )
 
 
@@ -250,18 +252,22 @@ def answers_all_filled(text: str) -> bool:
     return all(a.strip() for a in answers)
 
 
-def parse_name_table(org_md: str) -> dict[str, str]:
-    """Parse aidlc's ``org.md`` Chinese-name section into ``{slug: 中文名}``.
+def parse_name_table(org_md: str) -> dict[str, tuple[str, str]]:
+    """Parse aidlc's ``org.md`` name section into ``{slug: (中文名, English)}``.
 
     Reads only the block between the ``aidlc-names:begin``/``end`` markers, and
-    within it every Markdown table row of the form ``| … | `slug` | … | zh | …``.
+    within it every Markdown table row of the form ``| … | `slug` | en | zh | …``.
     Both the Stages table (``| No. | `slug` | English | 中文名 |``) and the
     Documents table (``| `slug` | `file` | English | 中文名 | `by` |``) carry the
-    slug as the first backtick-quoted cell and the Chinese name in the 4th cell,
-    so one rule covers both. Stage and artifact slugs never collide, so a single
-    flat map is unambiguous. A row whose Chinese cell is blank is skipped (falls
-    back to English at the call site). Returns ``{}`` when the section is absent
-    or malformed — the caller then shows English, never an error.
+    slug as the first backtick-quoted cell, the English name in the 3rd cell and
+    the Chinese name in the 4th cell, so one rule covers both. Stage and artifact
+    slugs never collide, so a single flat map is unambiguous.
+
+    Both names are kept so the caller can render ``中文(English)``; the English
+    cell is the readable name aidlc authored, distinct from the raw slug. A row
+    whose Chinese cell is blank is skipped (the caller then falls back to the
+    graph English name). Returns ``{}`` when the section is absent or malformed —
+    the caller then shows the English graph name, never an error.
     """
     begin = org_md.find(_NAMES_BEGIN)
     if begin < 0:
@@ -269,7 +275,7 @@ def parse_name_table(org_md: str) -> dict[str, str]:
     end = org_md.find(_NAMES_END, begin)
     section = org_md[begin:] if end < 0 else org_md[begin:end]
 
-    out: dict[str, str] = {}
+    out: dict[str, tuple[str, str]] = {}
     for line in section.splitlines():
         stripped = line.strip()
         if not stripped.startswith("|"):
@@ -281,11 +287,12 @@ def parse_name_table(org_md: str) -> dict[str, str]:
         if not slug_m:
             continue
         zh = cells[3].strip()
-        # Strip stray backticks/markdown a header row would carry; a header's
-        # 4th cell is the literal "中文名", which has no slug, so header rows are
-        # already filtered out by the slug match above.
+        en = cells[2].strip()
+        # A header row's 4th cell is the literal "中文名", which has no slug, so
+        # header rows are already filtered out by the slug match above. A blank
+        # Chinese cell drops the row (caller falls back to the graph name).
         if zh:
-            out[slug_m.group(1)] = zh
+            out[slug_m.group(1)] = (zh, en)
     return out
 
 
@@ -579,8 +586,8 @@ def _latest_runtime_org_md() -> str | None:
     return None
 
 
-def _load_name_table(base: str) -> dict[str, str]:
-    """Chinese ``{slug: 中文名}`` map for *base*, aidlc-sourced, project-first.
+def _load_name_table(base: str) -> dict[str, tuple[str, str]]:
+    """``{slug: (中文名, English)}`` map for *base*, aidlc-sourced, project-first.
 
     Priority: the project's own ``.kiro/tools/data/memory-seed/org.md`` (the
     table shipped with the aidlc version THIS project uses), then the newest
@@ -645,18 +652,22 @@ def _assemble(base: str) -> dict[str, Any]:
             # Only a present questions file gets its answered-status read.
             if doc["present"] and doc["kind"] == "questions":
                 doc["answered"] = _read_answered(doc["path"])
-            # Display label: aidlc's Chinese name, else the English graph name,
-            # else the raw logical slug. Kept as its own field so the raw
-            # `artifact` slug still travels (the UI may need the stable id).
+            # Display label as `中文(English)`: aidlc's name pair when present,
+            # else the English graph name alone, else the raw logical slug. The
+            # raw `artifact` slug is kept as its own field so the stable id still
+            # travels (the UI may need it).
             artifact = doc["artifact"]
-            doc["label"] = names.get(artifact) or artifact
-        # Stage heading: Chinese name from aidlc, else the English graph name.
+            zh, en = names.get(artifact, ("", ""))
+            doc["label"] = combined_label(zh, en or artifact) or artifact
+        # Stage heading as `中文(English)`: aidlc's name pair, else the English
+        # graph name alone, else the slug.
         stage_en = stage.get("name", slug)
+        stage_zh, stage_table_en = names.get(slug, ("", ""))
         stages_out.append(
             {
                 "number": stage.get("number", ""),
                 "slug": slug,
-                "name": names.get(slug) or stage_en,
+                "name": combined_label(stage_zh, stage_table_en or stage_en) or slug,
                 "phase": stage.get("phase", ""),
                 "progress": progress.get(slug, {}).get("progress", "not-started"),
                 "docs": docs,
@@ -668,6 +679,7 @@ def _assemble(base: str) -> dict[str, Any]:
         "space": space,
         "intent": intent,
         "scope": scope,
+        "scopeLabel": work_mode_label(scope),
         "currentStage": current_stage(progress, state_md),
         "latest": pick_latest(stages_out),
         "focus": focus_priority(stages_out),

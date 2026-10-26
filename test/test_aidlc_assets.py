@@ -329,11 +329,11 @@ Trailing text, also ignored.
 def test_parse_name_table_reads_both_stage_and_document_tables() -> None:
     table = a.parse_name_table(_ORG_MD)
     # Stage slug (col 2) and document slug (col 1) both land in one flat map,
-    # with the Chinese name from the 4th cell.
-    assert table["workspace-scaffold"] == "准备工作目录"
-    assert table["intent-capture"] == "说需求"
-    assert table["intent-statement"] == "意图说明"
-    assert table["stories"] == "用户故事"
+    # with the (Chinese, English) pair from the 4th and 3rd cells.
+    assert table["workspace-scaffold"] == ("准备工作目录", "Workspace Scaffold")
+    assert table["intent-capture"] == ("说需求", "Intent Capture & Framing")
+    assert table["intent-statement"] == ("意图说明", "Intent Statement")
+    assert table["stories"] == ("用户故事", "Stories")
     # The header rows ("中文名", separators) carry no backtick slug, so they are
     # not entries.
     assert "中文名" not in table
@@ -353,7 +353,7 @@ def test_parse_name_table_skips_blank_chinese_cell() -> None:
     )
     table = a.parse_name_table(org)
     assert "intent-capture" not in table
-    assert table["market-research"] == "市场调研"
+    assert table["market-research"] == ("市场调研", "Market Research")
 
 
 def test_parse_name_table_ignores_rows_outside_markers() -> None:
@@ -365,4 +365,4 @@ def test_parse_name_table_ignores_rows_outside_markers() -> None:
         "| `after` | x | y | 表外之后 |\n"
     )
     table = a.parse_name_table(org)
-    assert table == {"inside": "表内"}
+    assert table == {"inside": ("表内", "In")}

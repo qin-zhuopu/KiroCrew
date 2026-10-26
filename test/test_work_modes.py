@@ -6,31 +6,69 @@ import json
 import os
 
 import kiro_crew.dashboard.chat_folders as cf
-from kiro_crew.dashboard.work_modes import WORK_MODE_LABELS, work_mode_label
+from kiro_crew.dashboard.work_modes import (
+    WORK_MODE_LABELS,
+    WORK_MODE_LABELS_EN,
+    combined_label,
+    work_mode_label,
+)
 
 
 def test_work_mode_label_known_slugs() -> None:
-    assert work_mode_label("citizen-prototype") == "原型"
-    assert work_mode_label("citizen-full") == "完整应用"
-    assert work_mode_label("classic") == "标准"
-    assert work_mode_label("mvp") == "最小可用版"
-    assert work_mode_label("enterprise") == "企业级"
+    assert work_mode_label("citizen-prototype") == "原型(Prototype)"
+    assert work_mode_label("citizen-full") == "完整应用(Full App)"
+    assert work_mode_label("classic") == "标准(Classic)"
+    assert work_mode_label("mvp") == "最小可用版(MVP)"
+    assert work_mode_label("enterprise") == "企业级(Enterprise)"
 
 
 def test_work_mode_label_covers_all_thirteen() -> None:
-    # PRD §5: exactly the 13 aidlc scopes, each with a non-empty Chinese name.
+    # PRD §5: exactly the 13 aidlc scopes, each with a non-empty Chinese name,
+    # and an English name for the same slug so the dual-name label can form.
     assert len(WORK_MODE_LABELS) == 13
     assert all(v.strip() for v in WORK_MODE_LABELS.values())
+    assert WORK_MODE_LABELS.keys() == WORK_MODE_LABELS_EN.keys()
+    assert all(v.strip() for v in WORK_MODE_LABELS_EN.values())
 
 
 def test_work_mode_label_unknown_falls_back_to_slug() -> None:
-    # A new aidlc scope we have not named yet shows itself, never blank.
+    # A new aidlc scope we have not named yet shows itself once, never blank and
+    # never doubled as "slug(slug)".
     assert work_mode_label("some-new-scope") == "some-new-scope"
 
 
 def test_work_mode_label_none_and_empty() -> None:
     assert work_mode_label(None) == ""
     assert work_mode_label("") == ""
+
+
+# ── combined_label ────────────────────────────────────────────────────────────
+
+
+def test_combined_label_both_present() -> None:
+    assert combined_label("原型", "Prototype") == "原型(Prototype)"
+
+
+def test_combined_label_one_side_only() -> None:
+    assert combined_label("原型", "") == "原型"
+    assert combined_label("", "Prototype") == "Prototype"
+    assert combined_label("原型", None) == "原型"
+    assert combined_label(None, "Prototype") == "Prototype"
+
+
+def test_combined_label_identical_sides_not_doubled() -> None:
+    # An untranslated name (Chinese fell back to the English graph name) shows
+    # once, not "Prototype(Prototype)".
+    assert combined_label("Prototype", "Prototype") == "Prototype"
+
+
+def test_combined_label_neither_present() -> None:
+    assert combined_label("", "") == ""
+    assert combined_label(None, None) == ""
+
+
+def test_combined_label_strips_whitespace() -> None:
+    assert combined_label("  原型 ", " Prototype ") == "原型(Prototype)"
 
 
 # ── read_current_intent_scope / read_project_scope ────────────────────────────

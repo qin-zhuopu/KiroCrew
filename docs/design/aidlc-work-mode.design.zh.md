@@ -56,7 +56,7 @@
 | `work_mode_label` | `work_modes.py` | 13 个 slug 各自中文名；未知 slug 回落自身；`None`→`""` |
 | `read_current_intent_scope` | `chat_folders.py` | 正常读到 Scope；无指针/无 state/无 Scope 行 → None；不抛 |
 | `read_project_scope`（改后） | `chat_folders.py` | 有当前意图取当前；无当前意图回落 defaultScope；都无 → None |
-| `_assemble` 的 `scopeLabel` | `aidlc_assets.py` | ok 树里 scopeLabel = 中文名；未知 scope 回落 slug |
+| `_assemble` 的 `scopeLabel` | `aidlc_assets.py` | ok 树里 scopeLabel = `中文(English)`；未知 scope 回落 slug |
 
 - 前端：`ProjectTypeSwitch` 仍只两选；`StudioPage` 卡片用 `project_scope_label` 渲染、无值不渲染；`AssetsPanel` 头部显示 `scopeLabel` 且文案为"工作模式"。
 
@@ -76,4 +76,18 @@
 - 后端单测：`work_modes` 码表、`read_current_intent_scope`、`read_project_scope` 回落、`aidlc_assets` 的 scopeLabel。
 - 前端单测：卡片用 `project_scope_label`、无值不渲染；`AssetsPanel` 头部"工作模式"+中文名；`ProjectTypeSwitch` 仍两选。
 - 门禁：flake8 / mypy / isort / black；tsc / eslint / i18n-check / vitest；组合契约测试。
-- 实证（容器）：对真实 `todo`（当前 `Scope=classic`）跑后端装配，确认卡片与面板都给"标准"；改 `Scope=mvp` 后两处都变"最小可用版"。
+- 实证（容器）：对真实 `todo`（当前 `Scope=classic`）跑后端装配，确认卡片与面板都给"标准(Classic)"；改 `Scope=mvp` 后两处都变"最小可用版(MVP)"。
+
+## 7. 显示格式：`中文(English)` 双名（2026-10 增补）
+
+需求：卡片与资产面板里凡显示 scope / 阶段 / 资产文件名之处，统一成 `中文名(English名)`，让中英文一眼对照。
+
+- **唯一组装点**：`work_modes.combined_label(zh, en)` 是**唯一**拼 `中文(English)` 的地方，三处显示名都走它，保证格式一致：
+  - 两侧都有且不同 → `中文(English)`；
+  - 只有一侧，或两侧相同（未翻译、中文回落成了英文）→ 只显示该名，不出现空括号、不出现 `x(x)`；
+  - 两侧都空 → `""`。
+- **scope（工作模式）**：新增 `WORK_MODE_LABELS_EN`（13 条英文名，与中文表同键）。`work_mode_label` 改为返回 `combined_label(中文, 英文)`。卡片（`chat_folders`）与面板头（`aidlc_assets` 的 `scopeLabel`）都调它，自动统一。
+- **阶段 / 资产文件**：`parse_name_table` 改为返回 `{slug: (中文, English)}`（英文取 org.md 表的第 3 列，原先被丢弃）。`_assemble` 用 `combined_label` 拼 `stage.name` 与 `doc.label`，英文侧缺失时回落到 graph 的英文名（`stage.name` / `artifact`）。
+- **前端不改渲染**：所有显示名仍是后端给的单字符串，前端照常渲染 `stage.name` / `doc.label` / `scopeLabel` / `project_scope_label`，无需在每个渲染点各写一遍拼接逻辑（延续 §1"中文名放后端一处"的裁决）。
+- **契约 digest**：`parse_name_table` 返回类型从 `dict[str, str]` 变为 `dict[str, tuple[str, str]]`，`test_dashboard_files_composition_contract` 的 `_BASE_SHAPE_DIGEST` 随之重捕。
+- 可测点新增：`combined_label` 的四种退化情形；`work_mode_label` 返回 `原型(Prototype)` 等；`parse_name_table` 返回成对名。
