@@ -63,7 +63,7 @@ def user_url(uid: str) -> str:
 
 
 def container(uid: str) -> str:
-    return f"kirocrew-prod-{uid}"
+    return f"aicoding-{uid}"
 
 
 # ── signed session cookie (the verified 工号 only) ─────────────────────

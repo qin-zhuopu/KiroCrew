@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """[LOCAL DEV] CDP smoke test for one per-user dev container.
 
-    docker/dev-smoke-cdp.py <工号> [--cdp 9241] [--prefix kirocrew-dev]
+    docker/dev-smoke-cdp.py <工号> [--cdp 9241] [--prefix aicoding-dev]
 
 Drives a real Chrome over CDP (its own new tab, closed at the end) against
 https://<prefix>-<id>.gb10.jereh-pe.cn and checks, in order:
@@ -102,10 +102,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("id")
     ap.add_argument("--cdp", type=int, default=9241)
-    ap.add_argument("--prefix", default="kirocrew-dev")
-    ap.add_argument("--container", default="", help="default kirocrew-dev-<id>; prod: kirocrew-prod-<id>")
+    ap.add_argument("--prefix", default="aicoding-dev")
+    ap.add_argument("--container", default="", help="default aicoding-dev-<id>; prod: aicoding-<id>")
     a = ap.parse_args()
-    name = a.container or f"kirocrew-dev-{a.id}"
+    name = a.container or f"aicoding-dev-{a.id}"
     base = f"https://{a.prefix}-{a.id}.gb10.jereh-pe.cn"
     results: list[tuple[str, bool, str]] = []
 

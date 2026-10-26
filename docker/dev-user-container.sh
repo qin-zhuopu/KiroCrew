@@ -1,25 +1,26 @@
 #!/bin/sh
 # [LOCAL DEV] Start a FRESH per-user Kiro Crew dev container for one IAM 工号.
 #
-#   docker/dev-user-container.sh <工号> [域名前缀=kirocrew-dev]
+#   docker/dev-user-container.sh <工号> [域名前缀=aicoding-dev]
 #
-# Gives the user: container kirocrew-dev-<id>, its home volume kirocrew-<id>-home,
+# Gives the user: container aicoding-dev-<id>, its home volume kirocrew-<id>-home,
 # domain <prefix>-<id>.gb10.jereh-pe.cn (nginx-proxy via the webproxy network,
 # no host port), IAM sign-in whose owner is read from that domain, the semantic
 # search model, and aidlc. Container name and domain prefix match (both
-# kirocrew-dev-<id>) so one is found from the other. Base settings come from
-# ~/.kirocrew-docker-dev.env; the per-user env file is ~/.kirocrew-docker-<id>.env.
-# Idempotent: an existing container is left as it is (remove it first to start over).
+# aicoding-dev-<id>) so one is found from the other; production is aicoding-<id>
+# (no -dev). Base settings come from ~/.kirocrew-docker-dev.env; the per-user
+# env file is ~/.kirocrew-docker-<id>.env. Idempotent: an existing container is
+# left as it is (remove it first to start over).
 #
 # The home VOLUME keeps the older name kirocrew-<id>-home deliberately: it is
 # the user's persisted data, so a rename would strand it. The container and
 # domain are stateless and safe to rename.
 set -eu
 ID="${1:?usage: dev-user-container.sh <工号> [prefix]}"
-PREFIX="${2:-kirocrew-dev}"
+PREFIX="${2:-aicoding-dev}"
 case "$ID" in *[!0-9]*|'') echo "工号 must be digits: $ID" >&2; exit 2;; esac
 R="$(cd "$(dirname "$0")/.." && pwd)"
-NAME="kirocrew-dev-$ID"
+NAME="aicoding-dev-$ID"
 VOL="kirocrew-$ID-home"
 DOMAIN="$PREFIX-$ID.gb10.jereh-pe.cn"
 BASE_ENV="$HOME/.kirocrew-docker-dev.env"

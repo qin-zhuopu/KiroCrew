@@ -6,17 +6,21 @@
 #
 # Image: build it from a clean checkout of a commit (see the steering file
 # .kiro/steering/kirocrew-dev-containers.md, "生产容器"). Gives the user:
-# container kirocrew-prod-<id>, its own volume kirocrew-prod-<id>-home, domain
-# <prefix>-<id>.gb10.jereh-pe.cn, IAM sign-in (owner from the domain), the same
-# first-run defaults and Chinese-reply steering as the dev containers.
-# Idempotent: an existing container is left alone.
+# container aicoding-<id>, domain aicoding-<id>.gb10.jereh-pe.cn (container name
+# == domain prefix), IAM sign-in (owner from the domain), the same first-run
+# defaults and Chinese-reply steering as the dev containers. Idempotent: an
+# existing container is left alone.
+#
+# The home VOLUME keeps the older name kirocrew-prod-<id>-home deliberately: it
+# is the user's persisted data, so a rename would strand it. The container and
+# domain are stateless and safe to rename.
 set -eu
 ID="${1:?usage: prod-user-container.sh <工号> <image> [prefix]}"
 IMAGE="${2:?usage: prod-user-container.sh <工号> <image> [prefix]}"
 PREFIX="${3:-aicoding}"
 case "$ID" in *[!0-9]*|'') echo "工号 must be digits: $ID" >&2; exit 2;; esac
 R="$(cd "$(dirname "$0")/.." && pwd)"
-NAME="kirocrew-prod-$ID"
+NAME="aicoding-$ID"
 VOL="kirocrew-prod-$ID-home"
 DOMAIN="$PREFIX-$ID.gb10.jereh-pe.cn"
 PORT=5476
