@@ -31,12 +31,18 @@ from typing import Any
 
 from aiohttp import web
 
+from kiro_crew.config.loader import (
+    CRED_KIRO_API_KEY,
+    read_env_file_credential,
+    set_env_file_credential,
+)
 from kiro_crew.dashboard.handlers.auth_oidc import resolve_owner
 
 logger = logging.getLogger(__name__)
 
 ME_PATH = "/api/account/me"
 IAM_PASSWORD_PATH = "/api/account/iam-password"
+KIRO_API_KEY_PATH = "/api/account/kiro-api-key"
 
 #: The env name ``jc`` stores the IAM password under, and the only name these
 #: routes ever touch.
@@ -45,6 +51,9 @@ IAM_PASSWORD_ENV_KEY = "ACPS_PASSWORD"
 #: past it is a paste mistake, not a credential; refusing it before spawning
 #: ``jc`` keeps a megabyte off the command line.
 _MAX_PASSWORD_LEN = 256
+#: Upper bound on a model API key. A real key is well under this; past it is a
+#: paste mistake, not a credential.
+_MAX_API_KEY_LEN = 4096
 _JC_TIMEOUT_S = 30
 
 
@@ -135,7 +144,54 @@ async def api_account_iam_password_post(request: web.Request) -> web.Response:
     return web.json_response({"saved": True})
 
 
+async def api_account_kiro_api_key_get(request: web.Request) -> web.Response:
+    """GET /api/account/kiro-api-key — WHETHER the data-home ``.env`` holds a key.
+
+    Never its value: the answer is one boolean, so the write-only field in the
+    UI can say "set" without the secret ever leaving the host. Mirrors the IAM
+    password GET exactly.
+    """
+    value = await asyncio.to_thread(read_env_file_credential, CRED_KIRO_API_KEY)
+    return web.json_response({"set": bool(value and value.strip())})
+
+
+async def api_account_kiro_api_key_post(request: web.Request) -> web.Response:
+    """POST /api/account/kiro-api-key — write ``KIRO_API_KEY`` to the data-home ``.env``.
+
+    Upserts the one line and forgets it; the gateway never returns it. The new
+    value does NOT reach already-running kiro-cli processes — the credential is
+    read only when a child is spawned — so the response says so with
+    ``takes_effect: "next_spawn"``, which the UI turns into the "restart the
+    session / container for it to take effect" note. The caller (the session
+    status page) pairs this with a per-session reset for a live rotation.
+    """
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    api_key = body.get("api_key") if isinstance(body, dict) else None
+    if not isinstance(api_key, str) or not api_key.strip():
+        return web.json_response({"error": "api_key required"}, status=400)
+    api_key = api_key.strip()
+    if len(api_key) > _MAX_API_KEY_LEN:
+        return web.json_response({"error": "api_key too long"}, status=400)
+    # A newline would corrupt the one-line-per-entry .env, letting a pasted value
+    # forge a second KEY=VALUE. Reject rather than silently truncate.
+    if "\n" in api_key or "\r" in api_key:
+        return web.json_response({"error": "api_key must be a single line"}, status=400)
+    try:
+        await asyncio.to_thread(set_env_file_credential, CRED_KIRO_API_KEY, api_key)
+    except OSError as exc:
+        # Never ``exc_info`` / the value: a traceback or lock message must not
+        # risk echoing the secret. Name the failure type only.
+        logger.warning("could not store KIRO_API_KEY in .env: %s", type(exc).__name__)
+        return web.json_response({"error": "could not save"}, status=500)
+    return web.json_response({"set": True, "takes_effect": "next_spawn"})
+
+
 def setup_routes(app: web.Application) -> None:
     app.router.add_get(ME_PATH, api_account_me)
     app.router.add_get(IAM_PASSWORD_PATH, api_account_iam_password_get)
     app.router.add_post(IAM_PASSWORD_PATH, api_account_iam_password_post)
+    app.router.add_get(KIRO_API_KEY_PATH, api_account_kiro_api_key_get)
+    app.router.add_post(KIRO_API_KEY_PATH, api_account_kiro_api_key_post)

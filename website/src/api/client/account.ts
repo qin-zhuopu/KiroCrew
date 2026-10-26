@@ -21,6 +21,11 @@ export interface IamPasswordStatus {
   jc_available: boolean
 }
 
+export interface KiroApiKeyStatus {
+  /** Whether the data-home `.env` holds a non-empty KIRO_API_KEY. Never its value. */
+  set: boolean
+}
+
 export function createAccountEndpoints({ get, post, j }: ClientTransport) {
   const identityAndPassword = {
     accountMe: () => get('/api/account/me').then(j) as Promise<AccountMe>,
@@ -29,6 +34,13 @@ export function createAccountEndpoints({ get, post, j }: ClientTransport) {
     // The password is the request body and the response never repeats it.
     saveIamPassword: (password: string) =>
       post('/api/account/iam-password', { password }).then(j) as Promise<{ saved: boolean }>,
+    // kiro-cli's own model credential. Write-only, same as the IAM password: the
+    // GET answers only whether one is set, the POST hands the value to the host
+    // `.env` and the response never repeats it. `takes_effect` is always
+    // `next_spawn` — the credential is read only when a kiro-cli child starts.
+    kiroApiKeyStatus: () => get('/api/account/kiro-api-key').then(j) as Promise<KiroApiKeyStatus>,
+    saveKiroApiKey: (apiKey: string) =>
+      post('/api/account/kiro-api-key', { api_key: apiKey }).then(j) as Promise<{ set: boolean; takes_effect: string }>,
   }
 
   return { identityAndPassword }

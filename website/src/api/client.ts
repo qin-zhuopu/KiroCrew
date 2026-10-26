@@ -98,7 +98,7 @@ export type {
   AgentImportSummary,
   AgentImportApplyResponse,
 } from './client/onboarding'
-export type { AccountMe, IamPasswordStatus } from './client/account'
+export type { AccountMe, IamPasswordStatus, KiroApiKeyStatus } from './client/account'
 export type {
   DeniedCommandRule,
   DeniedUserRule,

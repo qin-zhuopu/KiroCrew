@@ -891,6 +891,59 @@ def resolve_env_credential(key: str, value: str, *, home: Path | None = None) ->
     """
     return resolve_env_credentials({key: value}, home=home).get(key, "")
 
+
+def set_env_file_credential(key: str, value: str, env_file: Path | None = None) -> None:
+    """Upsert one ``KEY=VALUE`` entry in the data home's ``.env`` (mode 0600).
+
+    The write counterpart to :func:`read_env_file_credential`. Rewrites the
+    ``.env`` with *key* set to *value*: an existing line for *key* is replaced
+    in place (its position kept), otherwise the pair is appended. Every other
+    line — comments, blanks, other credentials — is preserved byte-for-byte,
+    and any UTF-8 BOM the file carried is put back.
+
+    Serialised two ways, matching every other in-tree ``.env`` writer (the QR
+    sign-in handler, the channel-credential writer, the secrets importer): the
+    caller is expected to hold the in-process config lock, and this function
+    additionally takes the cross-process advisory lock on ``.env``'s sidecar
+    (:func:`kiro_crew.secrets.migrate._env_lock_path`) for the whole
+    read-modify-write, so a concurrent writer in another process cannot
+    interleave and lose an update. Raises ``OSError`` when that lock is already
+    held — the caller surfaces it the same as any other write failure.
+
+    Blocking file IO + a blocking lock acquire: call via ``asyncio.to_thread``
+    from async paths.
+    """
+    from kiro_crew.atomic_write import atomic_write
+    from kiro_crew.secrets.migrate import _env_lock_path
+
+    ep = env_file if env_file is not None else env_path()
+    lock_path = _env_lock_path(ep)
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        if not platform_compat.try_acquire_lock(lock_fd, exclusive=True):
+            raise OSError(f"{ep} is locked by another process; try again")
+        lines: list[str] = []
+        found = False
+        if ep.exists():
+            for line in read_env_text(ep, encoding="utf-8").splitlines():
+                stripped = line.strip()
+                if (
+                    stripped
+                    and not stripped.startswith("#")
+                    and "=" in stripped
+                    and stripped.split("=", 1)[0].strip() == key
+                ):
+                    lines.append(f"{key}={value}")
+                    found = True
+                    continue
+                lines.append(line)
+        if not found:
+            lines.append(f"{key}={value}")
+        atomic_write(ep, env_bom_prefix(ep) + "\n".join(lines) + "\n", mode=0o600)
+    finally:
+        os.close(lock_fd)
+
+
 def credential_fingerprint(value: str | None) -> str:
     """A log-safe fingerprint of a secret: head, masked middle, tail, and a hash.
 

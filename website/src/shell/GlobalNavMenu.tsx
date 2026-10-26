@@ -1,11 +1,12 @@
-import { LayoutGrid } from 'lucide-react'
+import { Activity, LayoutGrid } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { i18nT } from '../i18n/t'
 import UserMenu from './UserMenu'
 
-/** Entries of the global top-bar menu. AI Studio is the only one for now. */
+/** Entries of the global top-bar menu. */
 const GLOBAL_NAV = [
   { to: '/studio', labelKey: 'nav.studio', icon: LayoutGrid, testId: 'global-nav-studio' },
+  { to: '/status', labelKey: 'nav.status', icon: Activity, testId: 'global-nav-status' },
 ] as const
 
 /**
