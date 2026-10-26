@@ -69,6 +69,10 @@ def register(app: web.Application) -> None:
     # Authenticated, NOT a probe path: the version-equality gate for remote
     # execution reads it over an instance tunnel with the dashboard cookie.
     app.router.add_get("/api/version", handlers.api_version)
+    # Component versions (kirocrew / jc / aidlc / kiro-cli) for the Assets-panel
+    # footer. A distinct literal path from /api/version above; both are literals,
+    # so registration order carries no pattern-swallowing risk here.
+    app.router.add_get("/api/versions", handlers.api_component_versions)
     app.router.add_get("/api/live", handlers.api_live)
     app.router.add_get("/api/ready", handlers.api_ready)
     app.router.add_get("/api/theme/boot", handlers.api_theme_boot)
