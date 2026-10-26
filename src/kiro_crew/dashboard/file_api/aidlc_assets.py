@@ -108,6 +108,30 @@ _QUESTIONS_SUFFIX = "-questions"
 #: UNANSWERED question; any non-whitespace after the colon is an answer.
 _ANSWER_LINE_RE = re.compile(r"^\s*\[Answer\]:\s*(?P<ans>.*?)\s*$", re.MULTILINE)
 
+#: aidlc ships a Chinese name table inside its ``org.md`` memory seed (generated
+#: from ``docs/i18n/names.json`` by ``scripts/gen-names-zh.ts``), between these
+#: HTML-comment markers. The asset tree reads it so stage and document labels
+#: follow aidlc's own translation — which changes with aidlc, not with us. We
+#: do NOT bundle a copy: a hardcoded table would drift silently as aidlc adds
+#: stages/artifacts; reading aidlc's own table keeps the two in lockstep.
+_NAMES_BEGIN = "aidlc-names:begin"
+_NAMES_END = "aidlc-names:end"
+
+#: A Markdown table row inside the name section: ``| a | b | c | d | …``. The
+#: Stages table is ``| No. | `slug` | English | 中文名 |`` (slug col 2, zh col 4);
+#: the Documents table is ``| `slug` | `file` | English | 中文名 | `by` |``
+#: (slug col 1, zh col 4). Both carry the Chinese name in the 4th cell; the slug
+#: is the first backtick-quoted cell. One parser handles both by those rules.
+_NAME_ROW_SLUG_RE = re.compile(r"`([a-z0-9][a-z0-9-]*)`")
+
+#: Candidate ``org.md`` locations that carry the name table, project-first. The
+#: runtime seed is a fallback keyed by the newest installed aidlc version.
+_PROJECT_ORG_MD = os.path.join(".kiro", "tools", "data", "memory-seed", "org.md")
+_AIDLC_VERSIONS_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "aidlc", "versions")
+
+#: Bound the org.md read: the seed with both tables is ~30 KB today.
+_ORG_MD_READ_LIMIT = 512 * 1024
+
 
 # ── Pure functions (no IO) — unit-tested in isolation ─────────────────────────
 
@@ -226,6 +250,45 @@ def answers_all_filled(text: str) -> bool:
     return all(a.strip() for a in answers)
 
 
+def parse_name_table(org_md: str) -> dict[str, str]:
+    """Parse aidlc's ``org.md`` Chinese-name section into ``{slug: 中文名}``.
+
+    Reads only the block between the ``aidlc-names:begin``/``end`` markers, and
+    within it every Markdown table row of the form ``| … | `slug` | … | zh | …``.
+    Both the Stages table (``| No. | `slug` | English | 中文名 |``) and the
+    Documents table (``| `slug` | `file` | English | 中文名 | `by` |``) carry the
+    slug as the first backtick-quoted cell and the Chinese name in the 4th cell,
+    so one rule covers both. Stage and artifact slugs never collide, so a single
+    flat map is unambiguous. A row whose Chinese cell is blank is skipped (falls
+    back to English at the call site). Returns ``{}`` when the section is absent
+    or malformed — the caller then shows English, never an error.
+    """
+    begin = org_md.find(_NAMES_BEGIN)
+    if begin < 0:
+        return {}
+    end = org_md.find(_NAMES_END, begin)
+    section = org_md[begin:] if end < 0 else org_md[begin:end]
+
+    out: dict[str, str] = {}
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        slug_m = _NAME_ROW_SLUG_RE.search(cells[0]) or _NAME_ROW_SLUG_RE.search(cells[1])
+        if not slug_m:
+            continue
+        zh = cells[3].strip()
+        # Strip stray backticks/markdown a header row would carry; a header's
+        # 4th cell is the literal "中文名", which has no slug, so header rows are
+        # already filtered out by the slug match above.
+        if zh:
+            out[slug_m.group(1)] = zh
+    return out
+
+
 def build_stage_docs(stage: dict[str, Any], record_dir: str) -> list[dict[str, Any]]:
     """Structure-only: the documents a stage is planned to produce.
 
@@ -245,6 +308,7 @@ def build_stage_docs(stage: dict[str, Any], record_dir: str) -> list[dict[str, A
         docs.append(
             {
                 "artifact": name,
+                "label": name,
                 "path": path,
                 "present": False,
                 "mtime": None,
@@ -470,6 +534,71 @@ def _read_answered(path: str) -> bool | None:
     return answers_all_filled(data.decode("utf-8", errors="replace"))
 
 
+def _read_org_md(path: str) -> str | None:
+    """Read an ``org.md`` through the same safe-read guard, or ``None``."""
+    data = safe_read_prefix(path, _ORG_MD_READ_LIMIT)
+    if data is None:
+        return None
+    return data.decode("utf-8", errors="replace")
+
+
+def _latest_runtime_org_md() -> str | None:
+    """Newest installed aidlc version's seed ``org.md`` that has the name table.
+
+    Versions sort by their directory name under ``~/.local/share/aidlc/versions``
+    using the same tuple key as stage numbers (so ``jereh.40`` beats ``jereh.9``).
+    Returns the first seed (newest first) that both exists and carries the
+    ``aidlc-names`` markers, or ``None`` when none do / the dir is absent.
+    """
+    try:
+        versions = sorted(
+            os.listdir(_AIDLC_VERSIONS_DIR),
+            key=lambda v: compare_stage_number(re.sub(r"[^0-9.]", ".", v)),
+            reverse=True,
+        )
+    except OSError:
+        return None
+    for ver in versions:
+        # The kiro harness seed is the canonical one; any harness carries the
+        # same generated table, so the first that exists wins.
+        for harness in ("kiro", "kiro-ide", "claude", "cursor"):
+            path = os.path.join(
+                _AIDLC_VERSIONS_DIR,
+                ver,
+                "runtime",
+                harness,
+                ".kiro" if harness.startswith("kiro") else f".{harness}",
+                "tools",
+                "data",
+                "memory-seed",
+                "org.md",
+            )
+            text = _read_org_md(path)
+            if text and _NAMES_BEGIN in text:
+                return text
+    return None
+
+
+def _load_name_table(base: str) -> dict[str, str]:
+    """Chinese ``{slug: 中文名}`` map for *base*, aidlc-sourced, project-first.
+
+    Priority: the project's own ``.kiro/tools/data/memory-seed/org.md`` (the
+    table shipped with the aidlc version THIS project uses), then the newest
+    installed runtime seed. Either source is parsed by ``parse_name_table``.
+    Returns ``{}`` when neither is found — the tree then shows English names,
+    never an error. This is what makes labels follow aidlc's own translation.
+    """
+    project_org = _read_org_md(os.path.join(base, _PROJECT_ORG_MD))
+    if project_org and _NAMES_BEGIN in project_org:
+        table = parse_name_table(project_org)
+        if table:
+            return table
+    runtime_org = _latest_runtime_org_md()
+    if runtime_org:
+        return parse_name_table(runtime_org)
+    return {}
+
+
 # ── Assembly ──────────────────────────────────────────────────────────────────
 
 
@@ -505,6 +634,7 @@ def _assemble(base: str) -> dict[str, Any]:
         return {"status": "no-active-intent"}
     progress = parse_stage_progress(state_md)
     scope = parse_scope(state_md)
+    names = _load_name_table(base)
 
     stages_out: list[dict[str, Any]] = []
     for stage in in_scope_stages(graph_stages, progress):
@@ -515,11 +645,18 @@ def _assemble(base: str) -> dict[str, Any]:
             # Only a present questions file gets its answered-status read.
             if doc["present"] and doc["kind"] == "questions":
                 doc["answered"] = _read_answered(doc["path"])
+            # Display label: aidlc's Chinese name, else the English graph name,
+            # else the raw logical slug. Kept as its own field so the raw
+            # `artifact` slug still travels (the UI may need the stable id).
+            artifact = doc["artifact"]
+            doc["label"] = names.get(artifact) or artifact
+        # Stage heading: Chinese name from aidlc, else the English graph name.
+        stage_en = stage.get("name", slug)
         stages_out.append(
             {
                 "number": stage.get("number", ""),
                 "slug": slug,
-                "name": stage.get("name", slug),
+                "name": names.get(slug) or stage_en,
                 "phase": stage.get("phase", ""),
                 "progress": progress.get(slug, {}).get("progress", "not-started"),
                 "docs": docs,

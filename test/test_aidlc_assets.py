@@ -186,6 +186,7 @@ def test_pick_latest_max_mtime_then_order_then_none() -> None:
 
 def test_parse_graph_export_extracts_fields_and_rejects_bad() -> None:
     import json
+
     import pytest
 
     out = json.dumps(
@@ -294,3 +295,74 @@ def test_focus_priority_none_when_nothing_present() -> None:
         }
     ]
     assert a.focus_priority(stages) is None
+
+
+# ── parse_name_table (aidlc org.md Chinese-name table) ────────────────────────
+
+_ORG_MD = """\
+Some preamble that is not the table.
+
+<!-- aidlc-names:begin (generated) -->
+
+## Stage and Document Names in Chinese
+
+### Stages
+
+| No. | Stage | English | 中文名 |
+|---|---|---|---|
+| 0.1 | `workspace-scaffold` | Workspace Scaffold | 准备工作目录 |
+| 1.1 | `intent-capture` | Intent Capture & Framing | 说需求 |
+
+### Documents
+
+| Document | File | English | 中文名 | Written by |
+|---|---|---|---|---|
+| `intent-statement` | `intent-statement.md` | Intent Statement | 意图说明 | `intent-capture` |
+| `stories` | `stories.md` | Stories | 用户故事 | `user-stories` |
+
+<!-- aidlc-names:end -->
+
+Trailing text, also ignored.
+"""
+
+
+def test_parse_name_table_reads_both_stage_and_document_tables() -> None:
+    table = a.parse_name_table(_ORG_MD)
+    # Stage slug (col 2) and document slug (col 1) both land in one flat map,
+    # with the Chinese name from the 4th cell.
+    assert table["workspace-scaffold"] == "准备工作目录"
+    assert table["intent-capture"] == "说需求"
+    assert table["intent-statement"] == "意图说明"
+    assert table["stories"] == "用户故事"
+    # The header rows ("中文名", separators) carry no backtick slug, so they are
+    # not entries.
+    assert "中文名" not in table
+    assert "No." not in table
+
+
+def test_parse_name_table_absent_markers_returns_empty() -> None:
+    assert a.parse_name_table("no markers here\n| `x` | y | z | w |") == {}
+
+
+def test_parse_name_table_skips_blank_chinese_cell() -> None:
+    org = (
+        "<!-- aidlc-names:begin -->\n"
+        "| 1.1 | `intent-capture` | Intent Capture |  |\n"  # blank zh → skipped
+        "| 1.2 | `market-research` | Market Research | 市场调研 |\n"
+        "<!-- aidlc-names:end -->\n"
+    )
+    table = a.parse_name_table(org)
+    assert "intent-capture" not in table
+    assert table["market-research"] == "市场调研"
+
+
+def test_parse_name_table_ignores_rows_outside_markers() -> None:
+    org = (
+        "| `before` | x | y | 表外之前 |\n"
+        "<!-- aidlc-names:begin -->\n"
+        "| 1.1 | `inside` | In | 表内 |\n"
+        "<!-- aidlc-names:end -->\n"
+        "| `after` | x | y | 表外之后 |\n"
+    )
+    table = a.parse_name_table(org)
+    assert table == {"inside": "表内"}

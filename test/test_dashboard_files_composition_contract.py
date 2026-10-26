@@ -214,11 +214,12 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
         api_project_git_log api_project_git_status
         """.split()),
     "aidlc_assets": tuple("""
-        _assemble _doc_is_present _doc_is_unanswered_questions _read_answered _read_pointer
+        _assemble _doc_is_present _doc_is_unanswered_questions _latest_runtime_org_md
+        _load_name_table _read_answered _read_org_md _read_pointer
         _read_state _redact_tree _run_graph_export _stat_doc answers_all_filled
         api_project_aidlc_assets artifact_filename build_stage_docs compare_stage_number
         current_stage focus_priority in_scope_stages is_excluded_artifact is_questions_artifact
-        parse_graph_export parse_scope parse_stage_progress pick_latest
+        parse_graph_export parse_name_table parse_scope parse_stage_progress pick_latest
         """.split()),
     "project_tree": tuple("""
         _ProjectTreeFolderMoved _project_tree_allot _project_tree_body
@@ -235,6 +236,7 @@ _BASE_OWNERS: dict[str, tuple[str, ...]] = {
 _OWNER_CONSTANTS = {
     "git_panel": ("_GIT_PANEL_STDOUT_CAP",),
     "aidlc_assets": (
+        "_AIDLC_VERSIONS_DIR",
         "_ANSWER_LINE_RE",
         "_ARTIFACT_FILENAME_EXCEPTIONS",
         "_EXCLUDED_ARTIFACT_RE",
@@ -242,8 +244,13 @@ _OWNER_CONSTANTS = {
         "_EXPORT_TIMEOUT_S",
         "_FOCUS_LADDER",
         "_HIDDEN_PHASE",
+        "_NAMES_BEGIN",
+        "_NAMES_END",
+        "_NAME_ROW_SLUG_RE",
+        "_ORG_MD_READ_LIMIT",
         "_POINTER_READ_LIMIT",
         "_PROGRESS_BY_CHAR",
+        "_PROJECT_ORG_MD",
         "_QUESTIONS_SUFFIX",
         "_STATE_READ_LIMIT",
     ),
@@ -251,9 +258,9 @@ _OWNER_CONSTANTS = {
 
 #: SHA-256 of the sorted ``"<name> <kind> <signature>"`` lines of every name in
 #: ``_BASE_OWNERS``, captured from the one-module file before the split: each moved
-#: name keeps the kind and signature it had there. Recaptured when the bounded
-#: project-tree walk replaced the ``project_tree`` helpers.
-_BASE_SHAPE_DIGEST = "de14f6fa5a795b26e9969385f0513cf08d709a9636c4b84231ca559bb6e85303"
+#: name keeps the kind and signature it had there. Recaptured when the aidlc name
+#: table reader (project-first org.md parse) joined ``aidlc_assets``.
+_BASE_SHAPE_DIGEST = "e6637722b77749ed23d092e7d9b2808bdb228d6b13bc36bc302c35e1278e9109"
 
 #: Definitions that stay in the facade file. The seams and the path-probe
 #: chokepoint every owner and two sibling handlers call; file delivery, kept whole
@@ -516,7 +523,7 @@ def test_every_moved_name_is_one_object_in_its_owner() -> None:
     ]
     assert strays == []
     names = [name for group in _BASE_OWNERS.values() for name in group]
-    assert len(names) == len(set(names)) == 126
+    assert len(names) == len(set(names)) == 130
 
 
 def test_the_moved_names_keep_their_base_shapes() -> None:
@@ -525,7 +532,7 @@ def test_the_moved_names_keep_their_base_shapes() -> None:
         for names in _BASE_OWNERS.values()
         for name in names
     )
-    assert len(lines) == 126
+    assert len(lines) == 130
     digest = hashlib.sha256("\n".join(lines).encode()).hexdigest()
     assert digest == _BASE_SHAPE_DIGEST, "\n".join(lines)
 

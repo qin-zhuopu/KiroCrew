@@ -84,10 +84,10 @@ from kiro_crew.dashboard.chat_utils import (  # noqa: F401
     drained_to_thread,
     run_config_write,
 )
+from kiro_crew.dashboard.file_api import aidlc_assets as _owner_aidlc_assets
 from kiro_crew.dashboard.file_api import browse as _owner_browse
 from kiro_crew.dashboard.file_api import dashboard_config as _owner_dashboard_config
 from kiro_crew.dashboard.file_api import git_panel as _owner_git_panel
-from kiro_crew.dashboard.file_api import aidlc_assets as _owner_aidlc_assets
 from kiro_crew.dashboard.file_api import grep as _owner_grep
 from kiro_crew.dashboard.file_api import office_preview as _owner_office_preview
 from kiro_crew.dashboard.file_api import path_complete as _owner_path_complete
@@ -99,6 +99,52 @@ from kiro_crew.dashboard.file_api import sheet as _owner_sheet
 from kiro_crew.dashboard.file_api import transfer as _owner_transfer
 from kiro_crew.dashboard.file_api import uploads as _owner_uploads
 from kiro_crew.dashboard.file_api import workspaces as _owner_workspaces
+from kiro_crew.dashboard.file_api.aidlc_assets import (  # noqa: F401
+    _AIDLC_VERSIONS_DIR,
+    _ANSWER_LINE_RE,
+    _ARTIFACT_FILENAME_EXCEPTIONS,
+    _EXCLUDED_ARTIFACT_RE,
+    _EXPORT_STDOUT_CAP,
+    _EXPORT_TIMEOUT_S,
+    _FOCUS_LADDER,
+    _HIDDEN_PHASE,
+    _NAME_ROW_SLUG_RE,
+    _NAMES_BEGIN,
+    _NAMES_END,
+    _ORG_MD_READ_LIMIT,
+    _POINTER_READ_LIMIT,
+    _PROGRESS_BY_CHAR,
+    _PROJECT_ORG_MD,
+    _QUESTIONS_SUFFIX,
+    _STATE_READ_LIMIT,
+    _assemble,
+    _doc_is_present,
+    _doc_is_unanswered_questions,
+    _latest_runtime_org_md,
+    _load_name_table,
+    _read_answered,
+    _read_org_md,
+    _read_pointer,
+    _read_state,
+    _redact_tree,
+    _run_graph_export,
+    _stat_doc,
+    answers_all_filled,
+    api_project_aidlc_assets,
+    artifact_filename,
+    build_stage_docs,
+    compare_stage_number,
+    current_stage,
+    focus_priority,
+    in_scope_stages,
+    is_excluded_artifact,
+    is_questions_artifact,
+    parse_graph_export,
+    parse_name_table,
+    parse_scope,
+    parse_stage_progress,
+    pick_latest,
+)
 from kiro_crew.dashboard.file_api.browse import (  # noqa: F401
     _browse_dirs_sync,
     _browse_drives_sync,
@@ -121,42 +167,6 @@ from kiro_crew.dashboard.file_api.git_panel import (  # noqa: F401
     _worktree_probe_failure_is_empty_scope,
     api_project_git_log,
     api_project_git_status,
-)
-from kiro_crew.dashboard.file_api.aidlc_assets import (  # noqa: F401
-    _ANSWER_LINE_RE,
-    _ARTIFACT_FILENAME_EXCEPTIONS,
-    _EXCLUDED_ARTIFACT_RE,
-    _EXPORT_STDOUT_CAP,
-    _EXPORT_TIMEOUT_S,
-    _FOCUS_LADDER,
-    _HIDDEN_PHASE,
-    _POINTER_READ_LIMIT,
-    _PROGRESS_BY_CHAR,
-    _QUESTIONS_SUFFIX,
-    _STATE_READ_LIMIT,
-    _assemble,
-    _doc_is_present,
-    _doc_is_unanswered_questions,
-    _read_answered,
-    _read_pointer,
-    _read_state,
-    _redact_tree,
-    _run_graph_export,
-    _stat_doc,
-    answers_all_filled,
-    api_project_aidlc_assets,
-    artifact_filename,
-    build_stage_docs,
-    compare_stage_number,
-    current_stage,
-    focus_priority,
-    in_scope_stages,
-    is_excluded_artifact,
-    is_questions_artifact,
-    parse_graph_export,
-    parse_scope,
-    parse_stage_progress,
-    pick_latest,
 )
 from kiro_crew.dashboard.file_api.grep import (  # noqa: F401
     _grep_doc_segments,

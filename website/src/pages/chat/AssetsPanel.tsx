@@ -414,7 +414,7 @@ function DocRow({ doc, isLatest, isActive, onOpen }: {
         title={t('pages.chat.assets.ghost_not_generated')}
       >
         <Icon className="lucide-inline shrink-0 opacity-50" aria-hidden="true" />
-        <span className="truncate italic">{doc.artifact}</span>
+        <span className="truncate italic">{doc.label}</span>
       </div>
     )
   }
@@ -432,11 +432,11 @@ function DocRow({ doc, isLatest, isActive, onOpen }: {
     <Clickable
       className={`${base} ${tone}`}
       onClick={onOpen}
-      title={needsAnswers ? t('pages.chat.assets.questions_unanswered') : doc.artifact}
+      title={needsAnswers ? t('pages.chat.assets.questions_unanswered') : doc.label}
       aria-current={isActive}
     >
       <Icon className={`lucide-inline shrink-0 ${needsAnswers ? 'text-warn' : isQuestions ? 'text-accent' : ''}`} aria-hidden="true" />
-      <span className="truncate">{doc.artifact}</span>
+      <span className="truncate">{doc.label}</span>
       {needsAnswers && (
         <span
           className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold bg-warn-subtle text-warn"

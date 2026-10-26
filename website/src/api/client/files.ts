@@ -28,11 +28,14 @@ export interface ProjectAwsProfile {
 /** One planned document a stage produces. `present=false` is a "ghost" row the
  *  UI dims and leaves unclickable; `mtime` (epoch seconds) is set only when
  *  present. `path` is redacted-but-openable (the gateway echoes it for the file
- *  read). `artifact` is the logical name the tree displays. `kind` flags a
+ *  read). `artifact` is the stable logical slug; `label` is the display name
+ *  (aidlc's Chinese name when available, else the English name, else the slug).
+ *  `kind` flags a
  *  clarification-questions file for emphasis; `answered` is set only for a
  *  present questions file (true=all answers filled, false=some blank). */
 export interface AidlcAssetDoc {
   artifact: string
+  label: string
   path: string
   present: boolean
   mtime: number | null
