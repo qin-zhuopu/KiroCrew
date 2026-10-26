@@ -1514,6 +1514,9 @@ export interface ChatFolder {
   /** Computed by the server on every read, never stored: the AI-DLC scope in
    *  `<project_dir>/aidlc.settings.json` (the project type). */
   project_scope?: string | null
+  /** Display label (work-mode Chinese name) for `project_scope`, translated
+   *  server-side so the card renders it without a client-side table. */
+  project_scope_label?: string | null
   /** Tag ids (from the tag vocabulary) copied onto every NEW chat filed into
    *  this folder. Absent = no tags, mirroring the optional `color`. */
   tags?: string[]

@@ -1,5 +1,5 @@
 import { api } from '../api/client'
-import ProjectTypeSwitch, { projectTypeLabel, type ProjectType } from './ProjectTypeSwitch'
+import ProjectTypeSwitch, { type ProjectType } from './ProjectTypeSwitch'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Zap, FolderOpen, ChevronRight, Check, Plus, X } from 'lucide-react'
 import Modal from './Modal'
@@ -444,9 +444,9 @@ export default function FolderConfigModal({
               <ProjectTypeSwitch value={projectType} onChange={setProjectType} testId="folder-config-project-type-switch" disabled={saving} />
             </div>
           )}
-          {mode === 'edit' && projectTypeLabel(folder?.project_scope) && (
+          {mode === 'edit' && folder?.project_scope_label && (
             <div className="text-[12px] text-muted" data-testid="folder-config-project-type-readonly">
-              {i18nT('components.projectType.label')}: <span className="text-text">{projectTypeLabel(folder?.project_scope)}</span>
+              {i18nT('components.projectType.work_mode')}: <span className="text-text">{folder.project_scope_label}</span>
             </div>
           )}
 

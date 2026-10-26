@@ -12,7 +12,7 @@ import { PageHeader, Btn, EmptyState, SearchInput } from '../components/ui'
 import Clickable from '../components/Clickable'
 import ErrorNotice from '../components/ErrorNotice'
 import FolderConfigModal from '../components/FolderConfigModal'
-import ProjectTypeSwitch, { projectTypeLabel, type ProjectType } from '../components/ProjectTypeSwitch'
+import ProjectTypeSwitch, { type ProjectType } from '../components/ProjectTypeSwitch'
 import { useDefaultProjectType } from '../hooks/useDefaultProjectType'
 import type { ChatFolder, ChatSlot } from '../types'
 import { i18nT } from '../i18n/t'
@@ -183,10 +183,10 @@ export default function StudioPage() {
                   </span>
                 </span>
                 <span className="mt-auto flex items-center justify-between">
-                  {projectTypeLabel(folder.project_scope)
+                  {folder.project_scope_label
                     ? (
                       <span data-testid="studio-project-type" className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted">
-                        {projectTypeLabel(folder.project_scope)}
+                        {folder.project_scope_label}
                       </span>
                     )
                     : <span />}

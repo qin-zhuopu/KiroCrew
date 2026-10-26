@@ -44,6 +44,7 @@ from kiro_crew.dashboard.token_auth import (
     refuse_unattributable_caller,
     request_origin,
 )
+from kiro_crew.dashboard.work_modes import work_mode_label
 from kiro_crew.executors import subprocess_executor
 from kiro_crew.folder_steering import crosses_memory_silo, memory_silo_fence
 from kiro_crew.hooks import is_unc_shape, unc_probe_allowed, validate_file_path
@@ -376,8 +377,12 @@ def _folders_with_history_counts(state: DashboardState) -> list[dict]:
         {
             **f,
             "history_count": counts.get(f["id"], 0),
-            # Computed, never persisted: the project's own AI-DLC scope.
-            "project_scope": read_project_scope(str(f.get("project_dir") or "")),
+            # Computed, never persisted: the project's current AI-DLC work mode
+            # (active intent's scope, falling back to the default), plus its
+            # user-facing Chinese label so the card renders it without a second
+            # client-side table.
+            "project_scope": (_scope := read_project_scope(str(f.get("project_dir") or ""))),
+            "project_scope_label": work_mode_label(_scope),
         }
         for f in state._folders
     ]
@@ -1232,15 +1237,56 @@ def _plan_folder_workspace_dir(name: str) -> str:
 #: Project type -> AI-DLC scope (the only two the AI Studio offers).
 PROJECT_TYPE_SCOPES = {"prototype": "citizen-prototype", "app": "citizen-full"}
 
+#: ``aidlc-state.md`` records the intent's live scope as ``- **Scope**: <slug>``.
+#: Same shape the assets panel's ``parse_scope`` reads; duplicated here (a tiny,
+#: deliberate copy) so this module needs no cross-layer import of the dashboard
+#: file_api composition module. See docs/design/aidlc-work-mode.design.zh.md §1.
+_STATE_SCOPE_RE = re.compile(r"^\s*-\s*\*\*Scope\*\*:\s*(?P<scope>\S+)", re.MULTILINE)
+_POINTER_READ_LIMIT = 8 * 1024
+_STATE_READ_LIMIT = 256 * 1024
 
-def read_project_scope(project_dir: str) -> str | None:
-    """The AI-DLC scope recorded in ``<project_dir>/aidlc.settings.json``, read live.
 
-    Never stored on the folder record: the project's own AI-DLC settings are the
-    one source, so a scope changed by any other means shows up on the next read.
+def _read_pointer_line(path: str) -> str | None:
+    """First non-empty line of an aidlc single-line pointer file, or ``None``."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = fh.read(_POINTER_READ_LIMIT).splitlines()[0:1]
+    except (OSError, ValueError):
+        return None
+    v = value[0].strip() if value else ""
+    return v or None
+
+
+def read_current_intent_scope(project_dir: str) -> str | None:
+    """The scope the project's ACTIVE INTENT is actually running, read live.
+
+    Resolves ``aidlc/active-space`` → ``intents/active-intent`` → that intent's
+    ``aidlc-state.md`` ``**Scope**`` field. ``None`` at any missing step (no
+    aidlc, no active intent, no Scope line) — the caller then falls back to the
+    default scope. This is the value the Studio card and the Assets panel share,
+    so both show the same work mode.
     """
     if not project_dir:
         return None
+    aidlc_dir = os.path.join(project_dir, "aidlc")
+    space = _read_pointer_line(os.path.join(aidlc_dir, "active-space"))
+    if not space:
+        return None
+    intents_dir = os.path.join(aidlc_dir, "spaces", space, "intents")
+    intent = _read_pointer_line(os.path.join(intents_dir, "active-intent"))
+    if not intent:
+        return None
+    try:
+        with open(os.path.join(intents_dir, intent, "aidlc-state.md"), encoding="utf-8") as fh:
+            text = fh.read(_STATE_READ_LIMIT)
+    except (OSError, ValueError):
+        return None
+    m = _STATE_SCOPE_RE.search(text)
+    return m.group("scope") if m else None
+
+
+def _read_default_scope(project_dir: str) -> str | None:
+    """The scope recorded in ``<project_dir>/aidlc.settings.json`` (``defaultScope``)."""
     try:
         with open(os.path.join(project_dir, "aidlc.settings.json"), encoding="utf-8") as fh:
             data = json.load(fh)
@@ -1249,6 +1295,19 @@ def read_project_scope(project_dir: str) -> str | None:
     flags = data.get("flags") if isinstance(data, dict) else None
     scope = flags.get("defaultScope") if isinstance(flags, dict) else None
     return scope if isinstance(scope, str) and scope else None
+
+
+def read_project_scope(project_dir: str) -> str | None:
+    """The AI-DLC work-mode slug to show for a project, read live.
+
+    Prefers the ACTIVE INTENT's running scope (so the card matches the Assets
+    panel exactly), falling back to the project's ``defaultScope`` when there is
+    no active intent yet. ``None`` when neither is available. Never stored on the
+    folder record: a scope changed by any means shows up on the next read.
+    """
+    if not project_dir:
+        return None
+    return read_current_intent_scope(project_dir) or _read_default_scope(project_dir)
 
 
 FOLDER_AIDLC_INIT_ARGV: tuple[str, ...] = ("aidlc", "config", "--harness", "kiro-ide", "--yes")

@@ -4,14 +4,6 @@ import { i18nT } from '../i18n/t'
 export type ProjectType = 'prototype' | 'app'
 export const PROJECT_TYPES: readonly ProjectType[] = ['prototype', 'app']
 
-/** Display label for an AI-DLC scope read from a project, or '' when none. */
-export function projectTypeLabel(scope: string | null | undefined): string {
-  if (!scope) return ''
-  if (scope === 'citizen-prototype') return i18nT('components.projectType.prototype')
-  if (scope === 'citizen-full') return i18nT('components.projectType.app')
-  return scope
-}
-
 /**
  * Full literal keys, indexed by project type.
  *

@@ -1257,7 +1257,7 @@ describe('FolderConfigModal', () => {
     })
 
     it('shows the project type read-only in Folder settings, never as a control', () => {
-      const f = { id: 'f1', name: 'p', order: 0, project_dir: '/x', project_scope: 'citizen-full' } as ChatFolder
+      const f = { id: 'f1', name: 'p', order: 0, project_dir: '/x', project_scope: 'citizen-full', project_scope_label: 'App' } as ChatFolder
       open({ mode: 'edit', folder: f, folders: [f] })
       expect(screen.getByTestId('folder-config-project-type-readonly')).toHaveTextContent('App')
       expect(screen.queryByTestId('folder-config-project-type-switch')).toBeNull()
