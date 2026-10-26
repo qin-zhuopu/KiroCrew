@@ -125,6 +125,13 @@ interface Props {
   /** Called once a reveal has landed, so the owner can drop the target and keep
    *  it a true one-shot. */
   onRevealConsumed?: () => void
+  /** Open directly in the editor rather than the preview, for a host that wants
+   *  editing to be the default (the Assets panel). Honoured only when there is
+   *  an editable text buffer — undecodable binary and byte-backed rich types
+   *  (image/pdf/…) keep their own viewer, exactly as the normal initializer
+   *  decides. A markdown file, which otherwise opens in preview, opens in the
+   *  source editor instead. */
+  startInEdit?: boolean
   /** Stable cross-remount identity (slot + tab id) for the embedded body's
    *  scroll position — a chat-slot switch unmounts the whole tab body, and
    *  this is what lets the document come back where the user left it (see
@@ -196,7 +203,7 @@ export interface MarkdownPanelHandle {
   requestNavigate: (nav: (stillClean: () => boolean) => void) => void
 }
 
-export default memo(forwardRef<MarkdownPanelHandle, Props>(function MarkdownPanel({ filePath, content, binary, partial, onContentChange, onDiskContent, onSave, onClose, liveWatch, onSubmitComments, connected = true, onRefresh, reserveWidth, initialDiffMode, readOnly = false, onDiffModeChange, embedded, active = true, savedBaseline, revealLine, onRevealConsumed, browserRail, railOpen, onRailToggle, scrollMemoryKey, onFolderOpen }: Props, ref) {
+export default memo(forwardRef<MarkdownPanelHandle, Props>(function MarkdownPanel({ filePath, content, binary, partial, onContentChange, onDiskContent, onSave, onClose, liveWatch, onSubmitComments, connected = true, onRefresh, reserveWidth, initialDiffMode, readOnly = false, onDiffModeChange, embedded, active = true, savedBaseline, revealLine, onRevealConsumed, startInEdit, browserRail, railOpen, onRailToggle, scrollMemoryKey, onFolderOpen }: Props, ref) {
   useLanguageGeneration() // memo() bails out of the provider-level repaint; subscribe directly
   const ime = useImeGuard()
   const qc = useQueryClient()
@@ -231,6 +238,10 @@ export default memo(forwardRef<MarkdownPanelHandle, Props>(function MarkdownPane
     // effect, or the editor paints for a frame before the card replaces it.
     if (readOnly) return false // the wtdiff diff view is never an editor (#9695)
     if (binary && !BYTE_BACKED_FILE_TYPES.has(detectFileType(filePath))) return false
+    // A host that wants editing by default (Assets panel) forces the editor
+    // for any editable text buffer — markdown included — but never for a rich
+    // byte-backed type, which keeps its own viewer.
+    if (startInEdit && !RICH_FILE_TYPES.includes(detectFileType(filePath))) return true
     if (revealLine && revealTargetsSource) return true
     if (MD_EXTS.has(extOf(filePath))) return false
     return !RICH_FILE_TYPES.includes(detectFileType(filePath))

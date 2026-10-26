@@ -39,6 +39,11 @@ import { errMessage } from '../../utils/thunkError'
  *  follow-latest behaviour live; hidden panels stop polling (see `enabled`). */
 const ASSETS_REFETCH_MS = 7_000
 
+/** Debounce before the asset editor saves after the user stops typing. Short
+ *  enough that a save lands almost immediately, long enough not to write on
+ *  every keystroke. A pending save is flushed on tab switch / unmount. */
+const ASSET_AUTOSAVE_MS = 800
+
 /** Short label for a right-hand doc tab: the file's basename (the tree already
  *  shows the logical name, and a tab strip wants something compact). */
 function docTabLabel(path: string): string {
@@ -104,6 +109,40 @@ function AssetDocBody({ path, active, onFileSave }: {
     setBuffer(prev => (prev ? { ...prev, saved: content, content } : prev))
   }, [onFileSave])
 
+  // ── Auto-save ──
+  // The asset editor saves on its own a short beat after the user stops typing,
+  // so there is no explicit Save step. A single pending timer per open doc; the
+  // latest edit replaces any earlier scheduled write. On unmount / tab switch
+  // the pending write is FLUSHED (saved immediately) so a fast switch never
+  // drops the last keystrokes.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pending = useRef<string | null>(null)
+  const savedRef = useRef<string>('')
+  savedRef.current = buffer?.saved ?? ''
+
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null }
+    const text = pending.current
+    pending.current = null
+    if (text != null && text !== savedRef.current) void save(path, text)
+  }, [save, path])
+
+  const onEdit = useCallback((c: string) => {
+    setBuffer(prev => (prev ? { ...prev, content: c } : prev))
+    pending.current = c
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      const text = pending.current
+      pending.current = null
+      if (text != null && text !== savedRef.current) void save(path, text)
+    }, ASSET_AUTOSAVE_MS)
+  }, [save, path])
+
+  // Flush any pending write when this doc body unmounts (tab switch / close) or
+  // the path changes, so edits are never lost to a quick navigation.
+  useEffect(() => flushSave, [flushSave])
+
   if (error) return <ErrorNotice variant="inline" className="m-2" message={error} />
   if (!buffer) return <div className="p-3"><ContentSkeleton /></div>
   return (
@@ -111,12 +150,13 @@ function AssetDocBody({ path, active, onFileSave }: {
       ref={panelRef}
       embedded
       active={active}
+      startInEdit
       filePath={path}
       content={buffer.content}
       binary={buffer.binary}
       partial={buffer.partial}
       savedBaseline={buffer.saved}
-      onContentChange={(c) => setBuffer(prev => (prev ? { ...prev, content: c } : prev))}
+      onContentChange={onEdit}
       onDiskContent={(c, binary, partial) => setBuffer(prev => (prev ? {
         ...prev, content: c, saved: c,
         binary: binary === undefined ? prev.binary : binary,

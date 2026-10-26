@@ -7,7 +7,6 @@ import { createSlot } from '../store/chatSlice'
 import { PREFILL_STORAGE_KEY } from '../utils/navIntent'
 import { api } from '../api/client'
 import { lastActivityEpoch } from './chat/sessionOrder'
-import { timeAgo } from '../utils/timeAgo'
 import { errMessage } from '../utils/thunkError'
 import { PageHeader, Btn, EmptyState, SearchInput } from '../components/ui'
 import Clickable from '../components/Clickable'
@@ -18,7 +17,7 @@ import { useDefaultProjectType } from '../hooks/useDefaultProjectType'
 import type { ChatFolder, ChatSlot } from '../types'
 import { i18nT } from '../i18n/t'
 // Name ordering uses compareText so it does not depend on the browser locale.
-import { compareText } from '../i18n/format'
+import { compareText, fmtDateFields } from '../i18n/format'
 
 /** The newest chat filed directly in `folderId`, or undefined. */
 export function latestChatInFolder(slots: readonly ChatSlot[], folderId: string): ChatSlot | undefined {
@@ -195,7 +194,10 @@ export default function StudioPage() {
                     {opening === folder.id
                       ? i18nT('pages.studioPage.opening')
                       : latest
-                        ? timeAgo(lastActivityEpoch(latest))
+                        ? fmtDateFields(lastActivityEpoch(latest), {
+                            year: 'numeric', month: '2-digit', day: '2-digit',
+                            hour: '2-digit', minute: '2-digit', second: '2-digit',
+                          })
                         : i18nT('pages.studioPage.no_chat_yet')}
                   </span>
                 </span>
