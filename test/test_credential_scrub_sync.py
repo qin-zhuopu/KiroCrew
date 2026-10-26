@@ -29,6 +29,7 @@ from kiro_crew.acp.client import _resolve_spawn_env
 from kiro_crew.config.loader import (
     CRED_KIRO_API_KEY,
     CREDENTIAL_KEYS,
+    credential_fingerprint,
     inject_kiro_cli_api_key,
     read_env_file_credential,
     strip_kiro_cli_api_key,
@@ -108,6 +109,39 @@ class TestInjectKiroCliApiKey:
         env: dict[str, str] = {}
         inject_kiro_cli_api_key(env)
         assert CRED_KIRO_API_KEY not in env
+
+    def test_logs_fingerprint_not_the_secret(self, tmp_path: Path, monkeypatch, caplog) -> None:
+        """inject logs a fingerprint of the key it hands the child, never the
+        plaintext — so an operator can confirm WHICH key a spawn used."""
+        secret = "ksk_wfWabcdefghijklmnopqrstuvwxABCDxllG"
+        env = {CRED_KIRO_API_KEY: secret}
+        monkeypatch.setattr("kiro_crew.config.loader.env_path", lambda: tmp_path / "missing.env")
+        with caplog.at_level("INFO", logger="kiro_crew.config.loader"):
+            inject_kiro_cli_api_key(env)
+        logged = "\n".join(r.getMessage() for r in caplog.records)
+        assert secret not in logged, "the raw key must never be logged"
+        assert "ksk_wfW" in logged and "xllG" in logged  # head…tail fingerprint
+        assert "sha=" in logged
+
+
+class TestCredentialFingerprint:
+    def test_unset_and_empty(self) -> None:
+        assert credential_fingerprint(None) == "(unset)"
+        assert credential_fingerprint("") == "(unset)"
+
+    def test_short_value_shows_only_length_and_hash(self) -> None:
+        fp = credential_fingerprint("short")
+        assert "short" not in fp
+        assert "len=5" in fp and "sha=" in fp
+
+    def test_real_key_shows_head_tail_len_sha_not_middle(self) -> None:
+        key = "ksk_wfWabcdefghijklmnopqrstuvwxABCDxllG"
+        fp = credential_fingerprint(key)
+        assert fp.startswith("ksk_wfW…")
+        assert "xllG" in fp
+        assert "len=39" in fp and "sha=" in fp
+        # The middle must not leak.
+        assert "abcdefghijklmnop" not in fp
 
 
 class TestStripKiroCliApiKey:

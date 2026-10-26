@@ -14,6 +14,11 @@
 #      contains a credential. The gateway loads .env natively; process env
 #      would have overridden .env anyway, so last-write-wins semantics are
 #      preserved for operators who change a value and restart.
+#      ONE EXCEPTION — KIRO_API_KEY: it is changeable in the dashboard, which
+#      writes it to .env on the persisted data volume, so a rebuild must not
+#      overwrite the user's value with the initial key injected via the env.
+#      When .env already holds a non-empty KIRO_API_KEY it is KEPT (the var is
+#      still unset/scrubbed); only an absent/empty one is seeded from the env.
 #
 #   2. Decide the sandbox posture on first run — by PROBING, not assuming.
 #      The agent exec guard is fail-closed: with no sandbox backend and no
@@ -74,6 +79,26 @@ for KEY in $CRED_KEYS $JIRA_DYNAMIC; do
     VAL=$(eval "printf '%s' \"\${$KEY:-}\"")
     if [ -n "$VAL" ]; then
         mkdir -p "$ACTIVE_HOME"
+        # KIRO_API_KEY is the one credential a user can change in the dashboard
+        # (the account route writes it to the data-home .env). That value lives
+        # on the persisted data volume and MUST survive a container rebuild, so
+        # it wins over the initial value injected via the environment: if .env
+        # already holds a non-empty KIRO_API_KEY, keep it and do NOT overwrite
+        # with $VAL. Still unset the var — leaving it in the gateway's
+        # /proc/<pid>/environ would defeat the scrub this loop exists for. An
+        # empty .env value counts as absent, so a first run still seeds the
+        # injected key. Only this one key behaves this way; every other
+        # credential keeps env-overrides-.env (last-write-wins on restart).
+        if [ "$KEY" = "KIRO_API_KEY" ] && [ -f "$ENV_FILE" ]; then
+            EXISTING=$(grep "^KIRO_API_KEY=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2- || true)
+            EXISTING_TRIMMED=$(printf '%s' "$EXISTING" | tr -d '[:space:]')
+            if [ -n "$EXISTING_TRIMMED" ]; then
+                unset "$KEY"
+                echo "[entrypoint] Kept existing KIRO_API_KEY in $ENV_FILE" \
+                     "(dashboard value wins; not overwritten)."
+                continue
+            fi
+        fi
         TMP="$ENV_FILE.tmp.$$"
         if [ -f "$ENV_FILE" ]; then
             # grep exit 1 just means "no line for this key yet" — fine.

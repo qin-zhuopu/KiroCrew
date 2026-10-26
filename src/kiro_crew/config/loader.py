@@ -891,6 +891,25 @@ def resolve_env_credential(key: str, value: str, *, home: Path | None = None) ->
     """
     return resolve_env_credentials({key: value}, home=home).get(key, "")
 
+def credential_fingerprint(value: str | None) -> str:
+    """A log-safe fingerprint of a secret: head, masked middle, tail, and a hash.
+
+    Shows enough to tell two keys apart and to confirm WHICH key is in use
+    (``ksk_wfW…xllG len=36 sha=d6ce985d``) without ever logging the secret. The
+    head is the first 7 chars (keeps the ``ksk_`` prefix plus a few), the tail
+    the last 4; the sha is the first 8 hex of the value's SHA-256. A short or
+    empty value degrades safely: ``""`` → ``"(unset)"``, and a value too short
+    to split is reported only by length + hash, never shown.
+    """
+    if not value:
+        return "(unset)"
+    sha = _hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+    n = len(value)
+    if n <= 12:
+        # Too short to reveal head+tail without overlapping — identify by hash only.
+        return f"(len={n} sha={sha})"
+    return f"{value[:7]}…{value[-4:]} len={n} sha={sha}"
+
 
 def inject_kiro_cli_api_key(env: MutableMapping[str, str]) -> MutableMapping[str, str]:
     """Ensure *env* carries kiro-cli's own model credential (``KIRO_API_KEY``).
@@ -905,6 +924,12 @@ def inject_kiro_cli_api_key(env: MutableMapping[str, str]) -> MutableMapping[str
     already present in *env* wins (same precedence as ``load_credentials``);
     outside Docker nothing changes because the variable is still inherited.
 
+    Logs a fingerprint of the key it hands the child (head…tail + hash, never
+    the value), so an operator reading the gateway log can confirm WHICH key a
+    spawn used — the one fact that distinguishes "quota truly exhausted" from
+    "the key was overwritten with the wrong one". See
+    :func:`credential_fingerprint`.
+
     Mutates *env* in place and returns it for convenience. Blocking file IO:
     call via ``asyncio.to_thread`` from async paths.
     """
@@ -912,6 +937,9 @@ def inject_kiro_cli_api_key(env: MutableMapping[str, str]) -> MutableMapping[str
         val = read_env_file_credential(CRED_KIRO_API_KEY)
         if val:
             env[CRED_KIRO_API_KEY] = val
+    logger.info(
+        "kiro-cli %s=%s", CRED_KIRO_API_KEY, credential_fingerprint(env.get(CRED_KIRO_API_KEY))
+    )
     return env
 
 

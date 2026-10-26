@@ -41,9 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 ENTRYPOINT = REPO_ROOT / "docker" / "entrypoint.sh"
 
 SEED_AUTO_JSON = {"agent": {"sandbox": "auto"}}
-SEED_CONSENT_JSON = {
-    "agent": {"sandbox": "auto", "sandbox_allow_unsandboxed_exec": True}
-}
+SEED_CONSENT_JSON = {"agent": {"sandbox": "auto", "sandbox_allow_unsandboxed_exec": True}}
 
 
 def _write_stub(path: Path, body: str) -> None:
@@ -80,12 +78,12 @@ def _run_entrypoint(
     )
     _write_stub(
         shim_dir / "python3",
-        '#!/bin/sh\n'
+        "#!/bin/sh\n"
         'case "${2:-}" in\n'
         '  *ensure_data_home*) exec "$ENTRYPOINT_TEST_REAL_PYTHON" "$@" ;;\n'
-        f'  *detect_backend*) exit {0 if probe_backend_available else 1} ;;\n'
+        f"  *detect_backend*) exit {0 if probe_backend_available else 1} ;;\n"
         '  *) exec "$ENTRYPOINT_TEST_REAL_PYTHON" "$@" ;;\n'
-        'esac\n',
+        "esac\n",
     )
     _write_stub(
         shim_dir / "tini",
@@ -150,9 +148,9 @@ def test_first_run_without_backend_stays_fail_closed_without_consent(tmp_path: P
     )
     assert json.loads(config.read_text(encoding="utf-8")) == SEED_AUTO_JSON
     assert "DISABLED (fail-closed)" in result.stdout
-    assert "KIROCREW_ALLOW_UNSANDBOXED=1" in result.stdout, (
-        "the message must document the explicit consent path"
-    )
+    assert (
+        "KIROCREW_ALLOW_UNSANDBOXED=1" in result.stdout
+    ), "the message must document the explicit consent path"
 
 
 def test_first_run_without_backend_seeds_opt_out_with_explicit_consent(tmp_path: Path) -> None:
@@ -290,8 +288,7 @@ def test_system_dir_override_is_rejected_like_the_backend(tmp_path: Path) -> Non
     assert result.returncode == 0, result.stderr
     config = tmp_path / ".kiro" / "crew" / "config.json"
     assert config.is_file(), (
-        "rejected override must fall through to the default home, same as "
-        "the backend"
+        "rejected override must fall through to the default home, same as " "the backend"
     )
 
 
@@ -335,9 +332,9 @@ def test_channel_credentials_move_to_env_file_and_leave_environ(tmp_path: Path) 
     assert "WECOM_SECRET=wc-s3cret" in content
 
     captured = (tmp_path / "captured-env").read_text(encoding="utf-8")
-    assert "SLACK_BOT_TOKEN" not in captured, (
-        "the exec'd gateway environment must not carry the credential"
-    )
+    assert (
+        "SLACK_BOT_TOKEN" not in captured
+    ), "the exec'd gateway environment must not carry the credential"
     assert "WECOM_SECRET" not in captured
     # The secret value itself must not be echoed to stdout/stderr (docker
     # logs are readable indefinitely).
@@ -399,9 +396,7 @@ def test_unreadable_env_file_is_preserved_not_replaced(tmp_path: Path) -> None:
     home_dir.mkdir(parents=True)
     (home_dir / "config.json").write_text("{}", encoding="utf-8")
     env_file = home_dir / ".env"
-    env_file.write_text(
-        "OTHER_CRED=must-survive\nSLACK_BOT_TOKEN=old\n", encoding="utf-8"
-    )
+    env_file.write_text("OTHER_CRED=must-survive\nSLACK_BOT_TOKEN=old\n", encoding="utf-8")
     before = env_file.read_bytes()
     env_file.chmod(0)  # unreadable -> grep exits 2
 
@@ -423,3 +418,96 @@ def test_unreadable_env_file_is_preserved_not_replaced(tmp_path: Path) -> None:
     # The credential must still reach the gateway via its environment.
     captured = (tmp_path / "captured-env").read_text(encoding="utf-8")
     assert "SLACK_BOT_TOKEN=new-value" in captured
+
+
+# ── KIRO_API_KEY keep-if-present (dashboard value survives a rebuild) ────────
+
+
+def test_kiro_api_key_in_env_file_is_kept_over_injected_value(tmp_path: Path) -> None:
+    """The dashboard-set KIRO_API_KEY on the data volume wins over the initial
+    key injected via the environment on a rebuild — it is NOT overwritten."""
+    home_dir = tmp_path / ".kiro" / "crew"
+    home_dir.mkdir(parents=True)
+    env_file = home_dir / ".env"
+    env_file.write_text("KIRO_API_KEY=ksk_USERSET\n", encoding="utf-8")
+    (home_dir / "config.json").write_text("{}", encoding="utf-8")
+
+    result = _run_entrypoint(
+        tmp_path,
+        probe_backend_available=False,
+        extra_env={"KIRO_API_KEY": "ksk_INITIAL"},
+    )
+    assert result.returncode == 0, result.stderr
+
+    content = env_file.read_text(encoding="utf-8")
+    assert "KIRO_API_KEY=ksk_USERSET" in content
+    assert "ksk_INITIAL" not in content
+    assert content.count("KIRO_API_KEY=") == 1
+    assert "Kept existing KIRO_API_KEY" in result.stdout
+    # Still scrubbed from the gateway's environment.
+    captured = (tmp_path / "captured-env").read_text(encoding="utf-8")
+    assert "KIRO_API_KEY" not in captured
+
+
+def test_kiro_api_key_seeded_from_env_on_first_run(tmp_path: Path) -> None:
+    """With no KIRO_API_KEY in .env (fresh volume), the injected env value is
+    written as the initial key."""
+    home_dir = tmp_path / ".kiro" / "crew"
+    home_dir.mkdir(parents=True)
+    (home_dir / "config.json").write_text("{}", encoding="utf-8")
+
+    result = _run_entrypoint(
+        tmp_path,
+        probe_backend_available=False,
+        extra_env={"KIRO_API_KEY": "ksk_INITIAL"},
+    )
+    assert result.returncode == 0, result.stderr
+
+    content = (home_dir / ".env").read_text(encoding="utf-8")
+    assert "KIRO_API_KEY=ksk_INITIAL" in content
+    assert "Stored KIRO_API_KEY" in result.stdout
+    captured = (tmp_path / "captured-env").read_text(encoding="utf-8")
+    assert "KIRO_API_KEY" not in captured
+
+
+def test_kiro_api_key_empty_value_in_env_file_counts_as_absent(tmp_path: Path) -> None:
+    """An empty KIRO_API_KEY= line is treated as absent, so the injected key
+    seeds it (a blank must not block a first-run key)."""
+    home_dir = tmp_path / ".kiro" / "crew"
+    home_dir.mkdir(parents=True)
+    env_file = home_dir / ".env"
+    env_file.write_text("KIRO_API_KEY=\nCUSTOM=keep\n", encoding="utf-8")
+    (home_dir / "config.json").write_text("{}", encoding="utf-8")
+
+    result = _run_entrypoint(
+        tmp_path,
+        probe_backend_available=False,
+        extra_env={"KIRO_API_KEY": "ksk_INITIAL"},
+    )
+    assert result.returncode == 0, result.stderr
+
+    content = env_file.read_text(encoding="utf-8")
+    assert "KIRO_API_KEY=ksk_INITIAL" in content
+    assert "CUSTOM=keep" in content
+    assert content.count("KIRO_API_KEY=") == 1
+
+
+def test_other_credentials_still_overwrite_from_env(tmp_path: Path) -> None:
+    """Only KIRO_API_KEY is keep-if-present; a redelivered SLACK_BOT_TOKEN
+    still overwrites the .env line (last-write-wins unchanged)."""
+    home_dir = tmp_path / ".kiro" / "crew"
+    home_dir.mkdir(parents=True)
+    env_file = home_dir / ".env"
+    env_file.write_text("SLACK_BOT_TOKEN=old\n", encoding="utf-8")
+    (home_dir / "config.json").write_text("{}", encoding="utf-8")
+
+    result = _run_entrypoint(
+        tmp_path,
+        probe_backend_available=False,
+        extra_env={"SLACK_BOT_TOKEN": "new-value"},
+    )
+    assert result.returncode == 0, result.stderr
+
+    content = env_file.read_text(encoding="utf-8")
+    assert "SLACK_BOT_TOKEN=new-value" in content
+    assert "old" not in content
