@@ -850,9 +850,33 @@ def _release_update_check_task(task: asyncio.Task[None]) -> None:
         _check_task_generation = None
 
 
+def update_check_disabled() -> bool:
+    """Whether the version/update CHECK is turned off by the operator.
+
+    A truthy ``KIROCREW_DISABLE_UPDATE_CHECK`` (``1``/``true``/``yes``/``on``)
+    stops every first-party check: the boot + periodic loop and the manual
+    ``GET /api/update/check``. ``_update_info`` then stays at its unchecked
+    default (``update_available=None``), which every status surface already
+    renders as "no verdict → silent", so no badge, popup or nudge dot appears.
+    This governs the CHECK only; it is independent of ``auto_update`` (apply).
+    """
+    return os.environ.get("KIROCREW_DISABLE_UPDATE_CHECK", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 async def _do_update_check() -> None:
     """Run one shared update check and wait for a current-channel verdict."""
     global _check_task, _check_task_generation
+
+    # Operator opted out of version checks entirely: leave _update_info at its
+    # unchecked default and do nothing, so no network probe runs and the UI
+    # shows no update. See update_check_disabled().
+    if update_check_disabled():
+        return
 
     while True:
         generation = _check_generation

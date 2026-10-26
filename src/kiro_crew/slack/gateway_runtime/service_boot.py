@@ -1214,12 +1214,19 @@ async def run(self: GatewayOrchestrator) -> None:
     # Update coordinator — fire-and-forget, NOT awaited. The first cycle runs
     # immediately; later cycles own both checking and automatic application.
     # Registered so shutdown can cancel a stalled network or installer child.
-    print("👻 Checking for updates…")
-    self._update_check_task = asyncio.create_task(self._run_update_checks())
-    # Named so the shutdown's did-not-stop warning can say which update task it was.
-    self._update_check_task.set_name("update-coordinator")
-    self._background_tasks.add(self._update_check_task)
-    self._update_check_task.add_done_callback(self._background_tasks.discard)
+    # (KIROCREW_DISABLE_UPDATE_CHECK): no boot check, no periodic check — leave
+    # _update_info at its unchecked default so no badge, popup or nudge appears.
+    from kiro_crew.dashboard.handlers.updates import update_check_disabled
+
+    if update_check_disabled():
+        print("👻 Update checks disabled (KIROCREW_DISABLE_UPDATE_CHECK)")
+    else:
+        print("👻 Checking for updates…")
+        self._update_check_task = asyncio.create_task(self._run_update_checks())
+        # Named so the shutdown's did-not-stop warning can say which update task it was.
+        self._update_check_task.set_name("update-coordinator")
+        self._background_tasks.add(self._update_check_task)
+        self._update_check_task.add_done_callback(self._background_tasks.discard)
 
     # ── Announce the dashboard URL — deliberately NOT behind the probe ──
     # The HTTP port is already listening (bound by _init_dashboard above), and
