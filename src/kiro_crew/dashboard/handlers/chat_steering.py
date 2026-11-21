@@ -139,6 +139,7 @@ def _plan_blocking(
             steering_resource_documents(
                 project,
                 harness_reads_agents_md=ctx.acp_driver.reads_project_agents_md(provider_type),
+                harness_read_paths=ctx.acp_driver.harness_read_documents(provider_type, project),
             )
             if ctx.acp_driver.crew_loads_spec_steering(provider_type)
             else ()

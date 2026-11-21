@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 import threading
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
@@ -112,11 +113,101 @@ def _steering_glob_anchor(pattern: str, project: Path | None) -> tuple[Path, str
     return Path(*parts[:split]), str(Path(*parts[split:]))
 
 
+#: How many ``@`` imports deep :func:`claude_md_imports` follows, matching Claude
+#: Code's own limit on a memory file's import chain.
+_MAX_IMPORT_DEPTH = 4
+
+#: An ``@path`` import token, as Claude Code reads one: at a word start, ``@``,
+#: then a run with no whitespace. The run is filtered for a path character after
+#: the match rather than inside the pattern, which keeps the scan linear on a long
+#: line (a trailing ``[^\s@]*`` before a required class backtracks quadratically).
+_IMPORT_TOKEN = re.compile(r"(?<![\w@])@(?P<path>\S+)")
+
+#: Characters that make an ``@word`` a path rather than a mention.
+_PATH_MARKS = ("/", ".", "~")
+
+#: Characters that end an import at a sentence or list boundary.
+_IMPORT_STOP = ",;:)]}\"'`<>"
+
+
+def _import_tokens(text: str) -> list[str]:
+    """The ``@path`` tokens *text* imports, skipping fenced and inline code.
+
+    A token inside a fenced block (```` ``` ```` or ``~~~``) or wrapped in inline
+    backticks is documentation, not an import, so it is skipped: the fence state
+    is tracked line by line, and a line's inline backtick runs are removed before
+    its tokens are read.
+    """
+    found: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines():
+        opener = line.lstrip()[:3]
+        if opener in ("```", "~~~"):
+            if fence is None:
+                fence = opener
+            elif fence == opener:
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        for match in _IMPORT_TOKEN.finditer(re.sub(r"`[^`]*`", "", line)):
+            path = match.group("path").rstrip(_IMPORT_STOP)
+            # ``@someone`` is a mention; a path carries a separator or a suffix.
+            if path and any(mark in path for mark in _PATH_MARKS):
+                found.append(path)
+    return found
+
+
+def claude_md_imports(
+    start: Path, *, depth: int = _MAX_IMPORT_DEPTH, seen: set[Path] | None = None
+) -> frozenset[Path]:
+    """The resolved files a ``CLAUDE.md`` at *start* pulls into Claude Code's context.
+
+    Claude Code expands an ``@path`` in a memory file into that file's text, and
+    follows the imports of an imported file too, four levels deep. This walks the
+    same chain so the steering load can leave those files out: the harness
+    already sends them, and a second copy only doubles their tokens.
+
+    A relative path resolves against the directory of the file that wrote it. An
+    unreadable file, an import with no file behind it, and a path already visited
+    all contribute nothing -- a parse that fails returns fewer files, never an
+    exception, so the caller still sends the document.
+    """
+    from kiro_crew import context as ctx  # circular import: the facade imports this owner
+
+    if depth <= 0:
+        return frozenset()
+    visited = seen if seen is not None else set()
+    try:
+        resolved_start = start.resolve()
+        if resolved_start in visited or not resolved_start.is_file():
+            return frozenset()
+        visited.add(resolved_start)
+        text = ctx.safe_read_file(str(resolved_start))
+    except (OSError, RuntimeError, UnicodeDecodeError):
+        return frozenset()
+    found: set[Path] = set()
+    for token in _import_tokens(text):
+        candidate = Path(token).expanduser()
+        if not candidate.is_absolute():
+            candidate = resolved_start.parent / candidate
+        try:
+            target = candidate.resolve()
+            if target in visited or not target.is_file():
+                continue
+        except (OSError, RuntimeError):
+            continue
+        found.add(target)
+        found.update(claude_md_imports(target, depth=depth - 1, seen=visited))
+    return frozenset(found)
+
+
 def _load_steering_resources(
     project: str | None = None,
     excluded: Collection[str] = frozenset(),
     *,
     harness_reads_agents_md: bool = False,
+    harness_read_paths: Collection[Path] = frozenset(),
 ) -> str:
     """The steering text :func:`steering_resource_documents` keeps, joined.
 
@@ -126,7 +217,9 @@ def _load_steering_resources(
     parts = [
         body
         for _path, resolved, body in steering_resource_documents(
-            project, harness_reads_agents_md=harness_reads_agents_md
+            project,
+            harness_reads_agents_md=harness_reads_agents_md,
+            harness_read_paths=harness_read_paths,
         )
         if body is not None and str(resolved) not in excluded
     ]
@@ -138,7 +231,10 @@ def _load_steering_resources(
 
 
 def steering_resource_documents(
-    project: str | None = None, *, harness_reads_agents_md: bool = False
+    project: str | None = None,
+    *,
+    harness_reads_agents_md: bool = False,
+    harness_read_paths: Collection[Path] = frozenset(),
 ) -> list[tuple[Path, Path, str | None]]:
     """``(path, resolved, body)`` for each document the steering load admits.
 
@@ -150,6 +246,10 @@ def steering_resource_documents(
     from its working directory. The load then leaves that file out, whether the
     default or the spec's own entry names it, because the harness reads it
     whatever the spec lists, and a second copy only doubles its tokens.
+    *harness_read_paths* is the same exclusion for a harness that reaches other
+    files by itself -- Claude Code through a memory file's ``@path`` imports
+    (:func:`claude_md_imports`). Both are matched by resolved path, so a link
+    that reaches the same file is the same file.
 
     Loads steering files from the agent config's resources array.
 
@@ -201,11 +301,9 @@ def steering_resource_documents(
         ]
         # Matched by resolved path, as the de-duplication below is: an entry
         # that reaches the same file another way is the same file.
-        read_by_harness = (
-            {(project_root / "AGENTS.md").resolve()}
-            if harness_reads_agents_md and project_root is not None
-            else set()
-        )
+        read_by_harness = set(harness_read_paths)
+        if harness_reads_agents_md and project_root is not None:
+            read_by_harness.add((project_root / "AGENTS.md").resolve())
     except Exception as exc:
         logger.debug("steering load failed: %s", type(exc).__name__)
         return []

@@ -81,6 +81,7 @@ __all__ = [
     "provider_label",
     "provider_label_for_backend",
     "reads_project_agents_md",
+    "harness_read_documents",
     "resolve_pin_spelling",
     "resolve_pin_spelling_on",
     "resolve_usable_model",
@@ -353,6 +354,42 @@ def reads_project_agents_md(provider_type: str | None) -> bool:
     from kiro_crew.agent_sdk.backends import ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD
 
     return _label_names_a_member(provider_type, ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD)
+
+
+def harness_read_documents(provider_type: str | None, project: str | None) -> frozenset[Path]:
+    """The files the harness behind *provider_type* brings into context by itself.
+
+    Crew's steering load leaves these out of *project*, matched by resolved path,
+    so a document the harness already read is not sent a second time. Read on
+    every turn rather than cached: a project's memory file changes under a chat.
+
+    Codex answers ``{<project>/AGENTS.md}``, the file it reads from its working
+    directory (``ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD``). Claude Code answers
+    whatever a project ``CLAUDE.md`` imports
+    (``context_assembly.agent_spec.claude_md_imports``): that is how it reaches
+    ``AGENTS.md``, and any steering file a memory file names. Every other
+    harness answers the empty set, and so does a miss -- no project, no file, a
+    name that is not a path -- leaving Crew's own load to send the document.
+    """
+    from kiro_crew.acp.types import ACP_BACKEND_CLAUDE
+    from kiro_crew.agent_sdk.backends import ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD
+
+    if not project:
+        return frozenset()
+    if _label_names_a_member(provider_type, ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD):
+        try:
+            return frozenset({(Path(project).expanduser() / "AGENTS.md").resolve()})
+        except (OSError, RuntimeError, ValueError):
+            return frozenset()
+    if not _label_names_a_member(provider_type, frozenset({ACP_BACKEND_CLAUDE})):
+        return frozenset()
+    from kiro_crew.context_assembly.agent_spec import claude_md_imports
+
+    try:
+        project_root = Path(project).expanduser()
+    except (OSError, RuntimeError, ValueError):
+        return frozenset()
+    return claude_md_imports(project_root / "CLAUDE.md")
 
 
 def _provider_backend(provider: object) -> object:

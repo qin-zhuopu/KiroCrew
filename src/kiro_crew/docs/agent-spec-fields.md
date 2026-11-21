@@ -384,7 +384,10 @@ asked by provider label through `crew_loads_spec_steering(provider_type)`. The
 members are the `claude` `acp_backend` (its provider label is `claude_code`) and
 `codex`. No other harness gets the load. On `codex` the load leaves out the
 project's `AGENTS.md`, because Codex reads that file from its working directory
-(`ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD`). `claude_code.py`, `codex.py` and `opencode.py` give `withheld`
+(`ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD`); on the `claude` backend it leaves out
+whatever the project's `CLAUDE.md` imports (`@AGENTS.md`, or a steering document
+an import names), which Claude Code expands into the context itself
+(`harness_read_documents`). `claude_code.py`, `codex.py` and `opencode.py` give `withheld`
 the shared reason `RESOURCES_NO_READER` (`providers/mirrors/base.py`), which opens
 with this page's class name, `no-reader`; `goose.py`'s reason says no channel is
 advertised for them. A new session of a custom agent on a backend whose mirror

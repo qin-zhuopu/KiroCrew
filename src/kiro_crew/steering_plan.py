@@ -219,10 +219,9 @@ def _claude_memory_targets(project: str | None) -> frozenset[Path]:
     ``CLAUDE.md`` in the user's Claude config directory (the one the ``claude``
     CLI resolves: ``CLAUDE_CONFIG_DIR``, else ``~/.claude``), and ``CLAUDE.md``,
     ``CLAUDE.local.md`` and ``.claude/CLAUDE.md`` in the project and each folder
-    above it. A memory file that is a link into a steering tree makes that tree
-    file natively read.
-    shortcut: an ``@path`` import inside a memory file is not followed; upgrade when
-    a harness can say exactly which files it loads.
+    above it, plus whatever those memory files import (``@path``). A memory file
+    that is a link into a steering tree, and a tree file a memory file imports,
+    both make that file natively read.
     """
     # The resolution the ``claude`` CLI makes; ``acp.claude_settings_sources`` holds
     # the same rule, which application code may not import.
@@ -237,12 +236,18 @@ def _claude_memory_targets(project: str | None) -> frozenset[Path]:
             names += [folder / "CLAUDE.md", folder / "CLAUDE.local.md"]
             names.append(folder / ".claude" / "CLAUDE.md")
     found: set[Path] = set()
+    from kiro_crew.context_assembly.agent_spec import claude_md_imports
+
     for name in names:
         try:
-            if name.is_file():
-                found.add(name.resolve())
+            if not name.is_file():
+                continue
+            found.add(name.resolve())
         except (OSError, RuntimeError):
             continue
+        # An ``@path`` in the memory file reaches that file the same way a link
+        # does, so a tree document it names is the harness's copy too.
+        found.update(claude_md_imports(name))
     return frozenset(found)
 
 

@@ -220,11 +220,13 @@ def steering_resources_part(
     ``project`` context group decides whether steering is in scope at all.
     *project* is the session's project: relative entries anchor there, as
     kiro-cli anchors them at its working directory, and it adds the project's
-    steering and ``AGENTS.md`` that kiro-cli inherits. A harness that reads that
-    ``AGENTS.md`` itself from its working directory (Codex) does not get it from
-    this load. *steering_off* holds the resolved paths this chat switched off;
-    only a Claude Code chat honours it, the one harness whose list offers the
-    switch, and a chat with none takes exactly the old call.
+    steering and ``AGENTS.md`` that kiro-cli inherits. A file the harness reaches
+    by itself does not get it from this load: Codex reads ``AGENTS.md`` from its
+    working directory, and Claude Code reads whatever a project ``CLAUDE.md``
+    imports (``acp_driver.harness_read_documents``). *steering_off* holds the
+    resolved paths this chat switched off; only a Claude Code chat honours it, the
+    one harness whose list offers the switch, and a chat with none takes exactly
+    the old call.
     """
     from kiro_crew import context as ctx  # circular import: the facade imports this owner
     from kiro_crew.agent_files import is_kirocrew_default_agent
@@ -236,8 +238,14 @@ def steering_resources_part(
     if not _group_included(context_groups, CONTEXT_GROUP_PROJECT):
         return ""
     reads_agents_md = ctx.acp_driver.reads_project_agents_md(provider_type)
+    read_paths = ctx.acp_driver.harness_read_documents(provider_type, project)
     if steering_off and ctx.is_claude_code(provider_type):
         return ctx._load_steering_resources(
-            project, steering_off, harness_reads_agents_md=reads_agents_md
+            project,
+            steering_off,
+            harness_reads_agents_md=reads_agents_md,
+            harness_read_paths=read_paths,
         )
-    return ctx._load_steering_resources(project, harness_reads_agents_md=reads_agents_md)
+    return ctx._load_steering_resources(
+        project, harness_reads_agents_md=reads_agents_md, harness_read_paths=read_paths
+    )

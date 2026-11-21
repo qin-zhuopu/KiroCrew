@@ -387,7 +387,9 @@ ACP_BACKENDS_CREW_LOADS_SPEC_STEERING: FrozenSet[str] = frozenset(
 #: working directory, so Crew's steering load leaves that file out
 #: (``agent_sdk.drivers.acp.reads_project_agents_md``). codex is the member: Crew
 #: sends the project as the ACP ``cwd``, and Codex's project-doc discovery reads
-#: ``AGENTS.md`` from it. claude is not: Crew's load is how the file reaches it.
+#: ``AGENTS.md`` from it. claude is not: it reads that file only when the project's
+#: ``CLAUDE.md`` imports it, which depends on the project rather than on the
+#: harness, so ``acp.harness_read_documents`` answers it per project.
 ACP_BACKENDS_NATIVE_PROJECT_AGENTS_MD: FrozenSet[str] = frozenset({ACP_BACKEND_CODEX})
 
 
