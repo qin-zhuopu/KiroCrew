@@ -6140,6 +6140,13 @@
     "viewPr": "Pull request"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "Questa chat ha comandi in background. Clicca per vederne l’output.",
+      "open": "Apri i comandi in background ({{count}} in corso)",
+      "running_many": "{{count}} in corso",
+      "running_one": "{{count}} in corso",
+      "running_other": "{{count}} in corso"
+    },
     "crewPrFacts": {
       "read": "letto alle {{time}}"
     },
@@ -11735,6 +11742,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artefatti",
+      "background": "In background",
       "browser": "Anteprima",
       "changes": "Modifiche",
       "context": "Contesto",
@@ -12811,6 +12819,16 @@
       "topic": "Argomento"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Caricamento…",
+        "no_output_yet": "Ancora nessun output.",
+        "no_session": "Apri una chat per vedere i suoi comandi in background.",
+        "none_running": "Al momento non c'è nulla in background.",
+        "output": "Output",
+        "session_not_started": "Questa chat non ha ancora una sessione, quindi non ha eseguito nulla in background.",
+        "title": "Comandi in background",
+        "unsupported": "Il motore di questa sessione non riporta comandi in background."
+      },
       "projectHooksNotice": {
         "err_owner": "Solo il proprietario della dashboard può modificare gli hook del progetto. Accedi come proprietario e riprova.",
         "err_full": "Crew ha salvato il numero massimo di scelte per cartella, quindi questa non è stata salvata. Rimuovi le voci vecchie da project_hooks_consent.json e riprova.",
@@ -13355,6 +13373,8 @@
         "hide_line_numbers": "Nascondi i numeri di riga",
         "menu_artifacts": "Artefatti",
         "menu_artifacts_desc": "Documenti e preferiti della sessione",
+        "menu_background": "In background",
+        "menu_background_desc": "Comandi che continuano dopo la risposta",
         "menu_browser": "Anteprima",
         "menu_terminal": "Terminale",
         "menu_terminal_desc": "Shell sull’host del gateway, limitata a questa chat",

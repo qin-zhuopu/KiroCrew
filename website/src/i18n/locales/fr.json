@@ -6140,6 +6140,13 @@
     "viewPr": "Pull request"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "Ce chat exécute des commandes en arrière-plan. Cliquez pour voir leur sortie.",
+      "open": "Ouvrir les commandes en arrière-plan ({{count}} en cours)",
+      "running_many": "{{count}} en cours",
+      "running_one": "{{count}} en cours",
+      "running_other": "{{count}} en cours"
+    },
     "crewPrFacts": {
       "read": "lu à {{time}}"
     },
@@ -11735,6 +11742,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artefacts",
+      "background": "Arrière-plan",
       "browser": "Aperçu",
       "changes": "Modifications",
       "context": "Contexte",
@@ -12811,6 +12819,16 @@
       "topic": "Sujet"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Chargement…",
+        "no_output_yet": "Pas encore de sortie.",
+        "no_session": "Ouvrez un chat pour voir ses commandes en arrière-plan.",
+        "none_running": "Rien ne tourne en arrière-plan pour l'instant.",
+        "output": "Sortie",
+        "session_not_started": "Ce chat n'a pas encore de session, donc rien n'a tourné en arrière-plan.",
+        "title": "Commandes en arrière-plan",
+        "unsupported": "Le moteur de cette session ne signale pas les commandes en arrière-plan."
+      },
       "projectHooksNotice": {
         "err_owner": "Seul le propriétaire du tableau de bord peut modifier les hooks du projet. Connecte-toi en tant que propriétaire, puis réessaie.",
         "err_full": "Crew a enregistré le nombre maximal de choix de dossier, donc celui-ci n'a pas été enregistré. Supprime d'anciennes entrées de project_hooks_consent.json, puis réessaie.",
@@ -13355,6 +13373,8 @@
         "hide_line_numbers": "Masquer les numéros de ligne",
         "menu_artifacts": "Artefacts",
         "menu_artifacts_desc": "Documents et favoris de la session",
+        "menu_background": "Arrière-plan",
+        "menu_background_desc": "Commandes qui tournent après la réponse",
         "menu_browser": "Aperçu",
         "menu_terminal": "Terminal",
         "menu_terminal_desc": "Shell sur l’hôte de la passerelle, limité à cette conversation",

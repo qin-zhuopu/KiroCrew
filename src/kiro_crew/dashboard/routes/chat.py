@@ -12,6 +12,7 @@ from __future__ import annotations
 from aiohttp import web
 
 from kiro_crew.dashboard import (
+    background_tasks_api,
     chat,
     chat_follow_default,
     chat_threads,
@@ -137,6 +138,9 @@ def register(app: web.Application) -> None:
     # the tunnel's send, so it is not a pure read of the disk.
     app.router.add_get("/api/chat/slots/{slot}/export", session_export.api_chat_slot_export)
     app.router.add_get("/api/chat/slots/{slot}/summary", chat.api_chat_slot_summary)
+    # The harness's own background tool calls (``acp.raw_sdk_tasks``), and one
+    # task's output file, which the side panel polls while it shows that task.
+    background_tasks_api.register(app)
     # Remote dispatch (Feature Preview): a hub reads and steers the work item this
     # crew's slot was born bound to. 404 with the preview off.
     app.router.add_get("/api/chat/slots/{slot}/work-item", api_chat_slot_work_item_get)

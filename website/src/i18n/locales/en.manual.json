@@ -1658,6 +1658,12 @@
     }
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "This chat is running commands in the background. Click to watch their output.",
+      "open": "Open background commands ({{count}} running)",
+      "running_one": "{{count}} running",
+      "running_other": "{{count}} running"
+    },
     "crewPrFacts": {
       "read": "read {{time}}"
     },
@@ -5182,6 +5188,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artifacts",
+      "background": "Background",
       "browser": "Preview",
       "changes": "Changes",
       "context": "Context",
@@ -5672,6 +5679,16 @@
       "clear_context_cleared_roles": "Cleared for {{roles}}."
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Loading…",
+        "no_output_yet": "No output yet.",
+        "no_session": "Open a chat to see its background commands.",
+        "none_running": "Nothing is running in the background right now.",
+        "output": "Output",
+        "session_not_started": "This chat has no session yet, so it has run nothing in the background.",
+        "title": "Background commands",
+        "unsupported": "This session's engine does not report background commands."
+      },
       "projectHooksNotice": {
         "err_owner": "Only the dashboard owner can change project hooks. Sign in as the owner, then try again.",
         "err_full": "Crew has saved the most folder choices it can, so this one was not saved. Remove old entries from project_hooks_consent.json, then try again.",
@@ -5875,6 +5892,8 @@
         "hide_line_numbers": "Hide line numbers",
         "menu_artifacts": "Artifacts",
         "menu_artifacts_desc": "In-session documents & stars",
+        "menu_background": "Background",
+        "menu_background_desc": "Commands this session runs after the answer",
         "menu_browser": "Preview",
         "menu_terminal": "Terminal",
         "menu_terminal_desc": "Shell on the gateway host, scoped to this chat",

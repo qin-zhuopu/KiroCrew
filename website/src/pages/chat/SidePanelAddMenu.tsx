@@ -11,7 +11,7 @@
  * callers import from there. This module never imports `SidePanel.tsx`.
  */
 import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from 'react'
-import { Bot, Workflow, ScrollText, MessageCircleQuestionMark, TerminalSquare, GitPullRequest, GitBranch, History, Component, Globe, CircleDot, Folders, Link as LinkIcon, PanelRight, Layers, ListTree, Pin, Users } from 'lucide-react'
+import { SquareTerminal, Bot, Workflow, ScrollText, MessageCircleQuestionMark, TerminalSquare, GitPullRequest, GitBranch, History, Component, Globe, CircleDot, Folders, Link as LinkIcon, PanelRight, Layers, ListTree, Pin, Users } from 'lucide-react'
 import type { ViewKind } from '../../hooks/usePanelTabs'
 import { PINNED_VIEWS } from '../../hooks/usePanelTabs'
 import { DropdownMenuItem } from '../../components/ui/dropdown-menu'
@@ -43,6 +43,7 @@ export const NEW_MENU_LABEL_KEY: Record<ViewKind | 'terminal', string> = {
   subagents: 'pages.chat.sidePanel.menu_subagents',
   workflows: 'pages.chat.sidePanel.menu_workflows',
   logs: 'pages.chat.sidePanel.menu_logs',
+  background: 'pages.chat.sidePanel.menu_background',
   crewlog: 'pages.chat.sidePanel.menu_crewlog',
   context: 'pages.chat.sidePanel.menu_context',
   side: 'pages.chat.sidePanel.menu_side',
@@ -66,6 +67,7 @@ export const NEW_MENU_DESC_KEY: Record<ViewKind | 'terminal', string | null> = {
   subagents: 'pages.chat.sidePanel.menu_subagents_desc',
   workflows: 'pages.chat.sidePanel.menu_workflows_desc',
   logs: null,
+  background: 'pages.chat.sidePanel.menu_background_desc',
   crewlog: 'pages.chat.sidePanel.menu_crewlog_desc',
   context: 'pages.chat.sidePanel.menu_context_desc',
   side: 'pages.chat.sidePanel.menu_side_desc',
@@ -118,6 +120,7 @@ const NEW_MENU_GROUPS: { id: string; items: { kind: ViewKind | 'terminal'; icon:
       { kind: 'subagents', icon: <Bot size={15} /> },
       { kind: 'workflows', icon: <Workflow size={15} /> },
       { kind: 'git', icon: <GitBranch size={15} /> },
+      { kind: 'background', icon: <SquareTerminal size={15} /> },
     ],
   },
   // Interactive workspaces — the surfaces the user types into. Terminal is a

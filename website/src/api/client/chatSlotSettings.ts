@@ -52,6 +52,32 @@ export interface ChatSteering {
   files: ChatSteeringFile[]
 }
 
+/** One background tool call the harness registered (`GET
+ *  /api/chat/slots/{slot}/background-tasks`). `ended` is the outcome once it
+ *  finished (`completed`, `failed`, `stopped`), `''` while it runs. */
+export interface BackgroundTask {
+  task_id: string
+  description: string
+  /** `local_bash` for a shell or Monitor, `local_workflow` for a Workflow run. */
+  task_type: string
+  /** Whether it was moved to the background (a foreground call is never listed
+   *  with this false by the harness's own report). */
+  backgrounded: boolean
+  ended: string
+  workflow: boolean
+}
+
+/** What `GET /api/chat/slots/{slot}/background-tasks` answers. */
+export interface BackgroundTasksRead {
+  tasks: BackgroundTask[]
+  /** `false` on a harness that reports no background tasks at all, which is a
+   *  different answer from an empty list. */
+  supported: boolean
+  /** Whether a session is live for the slot; with `supported` false and `live`
+   *  true, the harness simply has nothing to report. */
+  live: boolean
+}
+
 /** What `GET /api/chat/slots/follow-default` answers. */
 export interface FollowDefaultCount {
   count: number
@@ -203,6 +229,14 @@ export function createChatSlotSettingsEndpoints({ get, post, put, j, jfetch: fet
       post('/api/chat/slots/' + encodeURIComponent(slot) + '/reload', {}).then(j) as Promise<{ ok?: boolean; error?: string }>,
     chatSlotProject: (slot: string, project: string) =>
       post('/api/chat/slots/' + encodeURIComponent(slot) + '/project', { project }).then(j) as Promise<{ ok?: boolean; project?: string }>,
+    /** The harness's own background tool calls for this slot (a Claude Code
+     *  `run_in_background` shell, a Workflow run). */
+    chatSlotBackgroundTasks: (slot: string) =>
+      get('/api/chat/slots/' + encodeURIComponent(slot) + '/background-tasks').then(j) as Promise<BackgroundTasksRead>,
+    /** The tail of one background task's output file. Rejects (404) for a task
+     *  this session did not register, or one whose file is not readable. */
+    chatSlotBackgroundTaskOutput: (slot: string, taskId: string) =>
+      get('/api/chat/slots/' + encodeURIComponent(slot) + '/background-tasks/' + encodeURIComponent(taskId) + '/output').then(j) as Promise<{ task_id: string; text: string }>,
   }
 
   return { selection }

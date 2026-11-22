@@ -64,6 +64,7 @@ import { fmtCredits } from '../../i18n/format'
 import MarkdownRenderer from '../../components/MarkdownRenderer'
 import { sanitizeLlmOutput } from '../../utils/sanitize'
 import { findReport, type ErrorReport } from '../../utils/errorReport'
+import BackgroundTasksTab from './BackgroundTasksTab'
 
 const STATUS = {
   pending: <Lock size={12} className="text-muted" />,
@@ -1133,12 +1134,12 @@ export default function ActivityViewer({ subagents, toolLog, open, onToggle, slo
   chatMode?: string
   /** When set, render ONLY this view and hide the internal SegmentedControl.
    *  Used by SidePanel, which owns the top-level tab strip. */
-  view?: 'changes' | 'issues' | 'subagents' | 'logs' | 'crewlog' | 'context' | 'links' | 'artifacts' | 'side' | 'workflows' | 'git' | 'summary' | 'pins'
+  view?: 'changes' | 'issues' | 'subagents' | 'logs' | 'background' | 'crewlog' | 'context' | 'links' | 'artifacts' | 'side' | 'workflows' | 'git' | 'summary' | 'pins'
 }) {
   const dispatch = useAppDispatch()
   const [, setSelected] = useState(0)
   const reduxTab = useAppSelector(s => s.chat.activityTab)
-  const [tab, setTab] = useState<'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'links' | 'side' | 'artifacts'>(reduxTab === ('nav' as string) ? 'changes' : reduxTab)
+  const [tab, setTab] = useState<'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'background' | 'links' | 'side' | 'artifacts'>(reduxTab === ('nav' as string) ? 'changes' : reduxTab)
   const hasSources = (sources?.length || 0) > 0
   const hasIssues = (issues?.length || 0) > 0
   const explicitTab = useRef(false)
@@ -1475,6 +1476,16 @@ export default function ActivityViewer({ subagents, toolLog, open, onToggle, slo
       {effectiveTab === 'logs' && (
         <div className="flex-1 min-h-0 flex flex-col px-2 pb-2 pt-1">
           <LogViewer compact />
+        </div>
+      )}
+
+      {/* Background tab — the harness's own background tool calls and one
+          task's live output. Sits after Logs: both answer "what is this
+          session doing", Logs for the gateway's records of tool calls and this
+          for what the harness runs on its own after a call returned. */}
+      {effectiveTab === 'background' && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <BackgroundTasksTab slot={slot} active={open} />
         </div>
       )}
 

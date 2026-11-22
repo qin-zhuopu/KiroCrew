@@ -5800,6 +5800,11 @@
     "viewPr": "拉取请求"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "这个会话还有命令在后台跑。点一下看它们的输出。",
+      "open": "打开后台命令（{{count}} 个在跑）",
+      "running_other": "{{count}} 个在跑"
+    },
     "crewPrFacts": {
       "read": "{{time}} 读取"
     },
@@ -11217,6 +11222,7 @@
     },
     "usePanelTabs": {
       "artifacts": "产物",
+      "background": "后台任务",
       "browser": "预览",
       "changes": "变更",
       "context": "上下文",
@@ -12261,6 +12267,16 @@
       "topic": "主题"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "加载中…",
+        "no_output_yet": "还没有输出。",
+        "no_session": "打开一个会话才能看到它的后台命令。",
+        "none_running": "现在没有在后台跑的东西。",
+        "output": "输出",
+        "session_not_started": "这个会话还没启动，所以还没有在后台跑过东西。",
+        "title": "后台命令",
+        "unsupported": "这个会话的引擎不上报后台命令。"
+      },
       "projectHooksNotice": {
         "err_owner": "只有仪表板所有者才能更改项目 hooks。请以所有者身份登录后重试。",
         "err_full": "Crew 能保存的文件夹选择已达上限，这次的选择没有保存。请从 project_hooks_consent.json 中删除旧条目后重试。",
@@ -12785,6 +12801,8 @@
         "hide_line_numbers": "隐藏行号",
         "menu_artifacts": "产物",
         "menu_artifacts_desc": "会话内的文档与收藏",
+        "menu_background": "后台任务",
+        "menu_background_desc": "这一轮答完后仍在跑的命令",
         "menu_browser": "预览",
         "menu_terminal": "终端",
         "menu_terminal_desc": "网关主机上的 Shell，仅属于当前对话",
