@@ -6140,6 +6140,13 @@
     "viewPr": "Solicitud"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "Este chat tiene comandos en segundo plano. Haz clic para ver su salida.",
+      "open": "Abrir comandos en segundo plano ({{count}} en marcha)",
+      "running_many": "{{count}} en marcha",
+      "running_one": "{{count}} en marcha",
+      "running_other": "{{count}} en marcha"
+    },
     "crewPrFacts": {
       "read": "leído {{time}}"
     },
@@ -11735,6 +11742,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artefactos",
+      "background": "Segundo plano",
       "browser": "Vista previa",
       "changes": "Cambios",
       "context": "Contexto",
@@ -12811,6 +12819,16 @@
       "topic": "Tema"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Cargando…",
+        "no_output_yet": "Aún no hay salida.",
+        "no_session": "Abre un chat para ver sus comandos en segundo plano.",
+        "none_running": "Ahora mismo no hay nada en segundo plano.",
+        "output": "Salida",
+        "session_not_started": "Este chat aún no tiene sesión, así que no ha ejecutado nada en segundo plano.",
+        "title": "Comandos en segundo plano",
+        "unsupported": "El motor de esta sesión no informa comandos en segundo plano."
+      },
       "projectHooksNotice": {
         "err_owner": "Solo el propietario del panel puede cambiar los hooks del proyecto. Inicia sesión como propietario y vuelve a intentarlo.",
         "err_full": "Crew ya guardó el máximo de elecciones de carpeta, así que esta no se guardó. Quita entradas antiguas de project_hooks_consent.json y vuelve a intentarlo.",
@@ -13355,6 +13373,8 @@
         "hide_line_numbers": "Ocultar los números de línea",
         "menu_artifacts": "Artefactos",
         "menu_artifacts_desc": "Documentos y favoritos de la sesión",
+        "menu_background": "Segundo plano",
+        "menu_background_desc": "Comandos que siguen corriendo tras la respuesta",
         "menu_browser": "Vista previa",
         "menu_terminal": "Terminal",
         "menu_terminal_desc": "Shell en el host del gateway, limitada a este chat",

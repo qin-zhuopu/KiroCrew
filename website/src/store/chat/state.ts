@@ -533,7 +533,7 @@ export interface ChatState {
    *  and the setting itself turning off cancel the reopen, also the one a
    *  switch in flight saved to give back. */
   sidePanelReopenSlot: string | null
-  activityTab: 'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'links' | 'side' | 'artifacts'
+  activityTab: 'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'background' | 'links' | 'side' | 'artifacts'
   /** Monotonic counter bumped ONLY by `openActivityToTab` — i.e. only when
    *  something deliberately asks for a view (a slash command, a sub-agent /
    *  workflow card, a keyboard shortcut). The side panel's tab strip owns which
@@ -586,7 +586,7 @@ export interface ChatState {
    *  tool_call_ids are globally unique (ACP-issued), so a flat map is safe
    *  across slots. */
   mcpApps: Record<string, McpAppRenderPayload>
-  slotActivity: Record<string, { toolLog: ToolActivity[]; subagents: Record<string, SubagentActivity>; activityTab?: 'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'links' | 'side' | 'artifacts'; activityOpen?: boolean }>
+  slotActivity: Record<string, { toolLog: ToolActivity[]; subagents: Record<string, SubagentActivity>; activityTab?: 'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'background' | 'links' | 'side' | 'artifacts'; activityOpen?: boolean }>
   slotSide: Record<string, SideState>
   slotSideClosed: Record<string, boolean>
   /** Slots whose side conversation this page has already settled against the

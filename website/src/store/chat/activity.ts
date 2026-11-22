@@ -204,7 +204,7 @@ export const activityReducers = {
    *  on the chat even when the target slot remembers its panel open (a phone
    *  opening a Crew Mode worker from the Workers sheet). */
   closeActivityPanel(state: ChatState) { state.activityOpen = false; state.focusToolCallId = null; persistActivityOpen(state.activeSlot, false) },
-  openActivityToTab(state: ChatState, action: PayloadAction<'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'links' | 'side' | 'artifacts'>) { state.activityOpen = true; state.activityTab = action.payload; state.activityTabRequest += 1; state.focusToolCallId = null; persistActivityOpen(state.activeSlot, true) },
+  openActivityToTab(state: ChatState, action: PayloadAction<'changes' | 'issues' | 'subagents' | 'workflows' | 'logs' | 'background' | 'links' | 'side' | 'artifacts'>) { state.activityOpen = true; state.activityTab = action.payload; state.activityTabRequest += 1; state.focusToolCallId = null; persistActivityOpen(state.activeSlot, true) },
   /** Tool details expand inline in the chat. This action signals the matching
    *  ToolCallLine pill to auto-expand and scroll into view. */
   openActivityToTool(state: ChatState, action: PayloadAction<string>) { state.focusToolCallId = action.payload },

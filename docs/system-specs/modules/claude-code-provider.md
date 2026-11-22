@@ -1147,6 +1147,42 @@ Frames: `test/fixtures/acp_frames/claude/raw-sdk-workflow.jsonl`,
 tests: `test/test_claude_raw_sdk_tasks.py` and
 `test/test_claude_raw_sdk_tasks_lifecycle.py`.
 
+### The Background tab: every task, and one task's live output
+
+The transcript above shows a task's END. Its START makes no row, and a task still
+running from an earlier turn is not in the transcript at all, so the list is READ
+rather than derived: `dashboard/background_tasks_api.py` serves
+`GET /api/chat/slots/{slot}/background-tasks` (the session's `RawSdkState.tasks` as
+rows: id, description, task type, backgrounded, outcome, and whether it is a Workflow
+run) and `GET /api/chat/slots/{slot}/background-tasks/{task_id}/output` (the tail of
+that task's output file, at most `OUTPUT_TAIL_BYTES`). `supported` is false when the
+slot has no session state at all, so a harness that reports no background tasks is
+told apart from one with nothing running.
+
+The output path is DERIVED, never sent: the task id must be one this session
+registered and must be an id at all (`is_task_id`: short, ASCII, letters, digits,
+`-`, `_`), and the directory comes from the session's own `work_scratch_dir` spelled
+the way Claude Code spells it
+(`<scratch>/claude-<uid>/<project>/<sid>/tasks/<id>.output`, with a bounded search for
+the session directory when the cwd spelling differs). The read goes through
+`platform_compat.open_file_no_reparse` so a link planted at the leaf is refused, and it
+is one seek plus one bounded read off the event loop.
+
+The panel view is `website/src/pages/chat/BackgroundTasksTab.tsx`, the `background`
+`ViewKind` behind the side panel's + menu. It polls the list
+(`BACKGROUND_TASKS_POLL_MS`) and the selected task's output
+(`BACKGROUND_OUTPUT_POLL_MS`) while it is visible and the page is focused, and follows
+the newest bytes only while the reader is at the end of the pane, so scrolling up to
+read something is not undone by the next poll.
+
+`components/BackgroundTasksChip.tsx` puts the same count in the chat header: how many
+of the session's tasks have not ended, shown only while `supported` and above zero, so
+a harness that reports none never grows a permanent badge. A click opens the
+`background` tab.
+
+Tests: `test/test_slot_background_tasks.py`,
+`website/src/test/backgroundTasksTab.test.tsx`.
+
 ### Images Claude reads
 
 A Claude Code Read of an image file shows the thumbnail a kiro-cli image-mode read gets

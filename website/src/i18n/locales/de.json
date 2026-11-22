@@ -5970,6 +5970,12 @@
     "viewPr": "Pull Request"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "In diesem Chat laufen Befehle im Hintergrund. Klicke, um ihre Ausgabe zu sehen.",
+      "open": "Hintergrundbefehle öffnen ({{count}} laufen)",
+      "running_one": "{{count}} laufen",
+      "running_other": "{{count}} laufen"
+    },
     "crewPrFacts": {
       "read": "gelesen {{time}}"
     },
@@ -11476,6 +11482,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artefakte",
+      "background": "Hintergrund",
       "browser": "Vorschau",
       "changes": "Änderungen",
       "context": "Kontext",
@@ -12536,6 +12543,16 @@
       "topic": "Thema"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Wird geladen…",
+        "no_output_yet": "Noch keine Ausgabe.",
+        "no_session": "Öffne einen Chat, um seine Hintergrundbefehle zu sehen.",
+        "none_running": "Derzeit läuft nichts im Hintergrund.",
+        "output": "Ausgabe",
+        "session_not_started": "Dieser Chat hat noch keine Sitzung und hat daher nichts im Hintergrund ausgeführt.",
+        "title": "Hintergrundbefehle",
+        "unsupported": "Die Engine dieser Sitzung meldet keine Hintergrundbefehle."
+      },
       "projectHooksNotice": {
         "err_owner": "Nur der Dashboard-Besitzer kann Projekt-Hooks ändern. Melde dich als Besitzer an und versuche es erneut.",
         "err_full": "Crew hat die höchste Zahl an Ordnerentscheidungen gespeichert, daher wurde diese nicht gespeichert. Entferne alte Einträge aus project_hooks_consent.json und versuche es erneut.",
@@ -13070,6 +13087,8 @@
         "hide_line_numbers": "Zeilennummern ausblenden",
         "menu_artifacts": "Artefakte",
         "menu_artifacts_desc": "Dokumente & Markierungen in der Sitzung",
+        "menu_background": "Hintergrund",
+        "menu_background_desc": "Befehle, die nach der Antwort weiterlaufen",
         "menu_browser": "Vorschau",
         "menu_terminal": "Terminal",
         "menu_terminal_desc": "Shell auf dem Gateway-Host, nur für diesen Chat",

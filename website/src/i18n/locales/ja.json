@@ -5800,6 +5800,11 @@
     "viewPr": "プルリクエスト"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "このチャットではコマンドがバックグラウンドで動いています。クリックで出力を表示します。",
+      "open": "バックグラウンドコマンドを開く（{{count}} 個実行中）",
+      "running_other": "{{count}} 個実行中"
+    },
     "crewPrFacts": {
       "read": "{{time}} に取得"
     },
@@ -11217,6 +11222,7 @@
     },
     "usePanelTabs": {
       "artifacts": "アーティファクト",
+      "background": "バックグラウンド",
       "browser": "プレビュー",
       "changes": "変更",
       "context": "コンテキスト",
@@ -12261,6 +12267,16 @@
       "topic": "トピック"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "読み込み中…",
+        "no_output_yet": "まだ出力はありません。",
+        "no_session": "チャットを開くと、そのバックグラウンドコマンドが表示されます。",
+        "none_running": "今はバックグラウンドで何も動いていません。",
+        "output": "出力",
+        "session_not_started": "このチャットはまだセッションがないので、バックグラウンドでは何も動いていません。",
+        "title": "バックグラウンドコマンド",
+        "unsupported": "このセッションのエンジンはバックグラウンドコマンドを報告しません。"
+      },
       "projectHooksNotice": {
         "err_owner": "プロジェクトフックを変更できるのはダッシュボードの所有者だけです。所有者としてサインインしてから、もう一度試してください。",
         "err_full": "Crew が保存できるフォルダーの選択数が上限に達したため、この選択は保存されませんでした。project_hooks_consent.json から古い項目を削除してから、もう一度試してください。",
@@ -12785,6 +12801,8 @@
         "hide_line_numbers": "行番号を非表示",
         "menu_artifacts": "アーティファクト",
         "menu_artifacts_desc": "セッション内のドキュメントとスター",
+        "menu_background": "バックグラウンド",
+        "menu_background_desc": "回答後も続けて動くコマンド",
         "menu_browser": "プレビュー",
         "menu_terminal": "ターミナル",
         "menu_terminal_desc": "ゲートウェイホスト上のシェル（このチャット専用）",

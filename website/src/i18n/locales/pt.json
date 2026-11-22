@@ -6140,6 +6140,13 @@
     "viewPr": "Pull request"
   },
   "components": {
+    "backgroundTasksChip": {
+      "hint": "Este chat tem comandos em segundo plano. Clique para ver a saída.",
+      "open": "Abrir comandos em segundo plano ({{count}} em execução)",
+      "running_many": "{{count}} em execução",
+      "running_one": "{{count}} em execução",
+      "running_other": "{{count}} em execução"
+    },
     "crewPrFacts": {
       "read": "lido às {{time}}"
     },
@@ -11735,6 +11742,7 @@
     },
     "usePanelTabs": {
       "artifacts": "Artefatos",
+      "background": "Segundo plano",
       "browser": "Pré-visualização",
       "changes": "Alterações",
       "context": "Contexto",
@@ -12811,6 +12819,16 @@
       "topic": "Assunto"
     },
     "chat": {
+      "backgroundTasks": {
+        "loading": "Carregando…",
+        "no_output_yet": "Ainda sem saída.",
+        "no_session": "Abra um chat para ver os comandos em segundo plano.",
+        "none_running": "Nada está rodando em segundo plano agora.",
+        "output": "Saída",
+        "session_not_started": "Este chat ainda não tem sessão, então nada rodou em segundo plano.",
+        "title": "Comandos em segundo plano",
+        "unsupported": "O motor desta sessão não informa comandos em segundo plano."
+      },
       "projectHooksNotice": {
         "err_owner": "Só o proprietário do painel pode alterar os hooks do projeto. Entre como proprietário e tente de novo.",
         "err_full": "O Crew já salvou o máximo de escolhas de pasta, então esta não foi salva. Remova entradas antigas de project_hooks_consent.json e tente de novo.",
@@ -13355,6 +13373,8 @@
         "hide_line_numbers": "Ocultar números de linha",
         "menu_artifacts": "Artefatos",
         "menu_artifacts_desc": "Documentos e favoritos da sessão",
+        "menu_background": "Segundo plano",
+        "menu_background_desc": "Comandos que seguem rodando após a resposta",
         "menu_browser": "Pré-visualização",
         "menu_terminal": "Terminal",
         "menu_terminal_desc": "Shell no host do gateway, restrito a esta conversa",
