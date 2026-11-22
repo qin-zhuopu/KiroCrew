@@ -1161,10 +1161,17 @@ told apart from one with nothing running.
 
 The output path is DERIVED, never sent: the task id must be one this session
 registered and must be an id at all (`is_task_id`: short, ASCII, letters, digits,
-`-`, `_`), and the directory comes from the session's own `work_scratch_dir` spelled
-the way Claude Code spells it
-(`<scratch>/claude-<uid>/<project>/<sid>/tasks/<id>.output`, with a bounded search for
-the session directory when the cwd spelling differs). The read goes through
+`-`, `_`), and the directory comes from the session's own `work_scratch_dir` laid out
+the way Claude Code lays it out
+(`<scratch>/claude-<uid>/<project>/<session>/tasks/<id>.output`). Only the first two
+segments are COMPUTED -- the uid and the cwd spelling. The session segment is the
+CLI's own internal id, which is not the ACP session id and is never reported to us, so
+it is matched rather than computed; a cwd whose recorded spelling differs from the one
+the CLI named the project after falls back to a bounded walk over
+`claude-*/<project>/`. Containment does not rest on that segment: the caller must
+already be a task this session registered, the root is this session's own scratch
+tree, and the candidate must be `<id>.output` inside a `tasks` directory, so a task id
+(a per-run random token) names at most one file. The read goes through
 `platform_compat.open_file_no_reparse` so a link planted at the leaf is refused, and it
 is one seek plus one bounded read off the event loop.
 

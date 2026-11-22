@@ -93,31 +93,28 @@ class TestOutputPath:
         )
         leaf.parent.mkdir(parents=True)
         leaf.write_text("hello")
-        assert mod.output_path(tmp_path, "/w/x", "sid-1", "t1") == leaf
+        assert mod.output_path(tmp_path, "/w/x", "t1") == leaf
 
     def test_finds_the_session_dir_when_the_cwd_spelling_differs(self, tmp_path: Path) -> None:
         leaf = tmp_path / "claude-1000" / "-other-project" / "sid-1" / "tasks" / "t1.output"
         leaf.parent.mkdir(parents=True)
         leaf.write_text("hello")
-        assert mod.output_path(tmp_path, "/w/x", "sid-1", "t1") == leaf
+        assert mod.output_path(tmp_path, "/w/x", "t1") == leaf
 
     def test_refuses_a_path_shaped_task_id_without_touching_disk(self, tmp_path: Path) -> None:
-        assert mod.output_path(tmp_path, "/w", "sid-1", "../../etc/passwd") is None
-
-    def test_refuses_without_a_session_id(self, tmp_path: Path) -> None:
-        assert mod.output_path(tmp_path, "/w", "", "t1") is None
+        assert mod.output_path(tmp_path, "/w", "../../etc/passwd") is None
 
     def test_refuses_without_a_scratch_dir(self) -> None:
-        assert mod.output_path(None, "/w", "sid-1", "t1") is None
+        assert mod.output_path(None, "/w", "t1") is None
 
     def test_an_absent_file_names_nothing(self, tmp_path: Path) -> None:
-        assert mod.output_path(tmp_path, "/w", "sid-1", "t1") is None
+        assert mod.output_path(tmp_path, "/w", "t1") is None
 
-    def test_one_session_cannot_resolve_onto_another(self, tmp_path: Path) -> None:
-        other = tmp_path / "claude-1000" / "-w" / "sid-2" / "tasks" / "t1.output"
-        other.parent.mkdir(parents=True)
-        other.write_text("not yours")
-        assert mod.output_path(tmp_path, "/w", "sid-1", "t1") is None
+    def test_a_file_outside_a_tasks_directory_is_not_a_task_output(self, tmp_path: Path) -> None:
+        stray = tmp_path / "claude-1000" / "-w" / "sid-1" / "t1.output"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("not a task file")
+        assert mod.output_path(tmp_path, "/w", "t1") is None
 
 
 class TestReadTail:

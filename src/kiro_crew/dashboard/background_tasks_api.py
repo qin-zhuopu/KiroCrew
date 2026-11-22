@@ -50,6 +50,9 @@ DESCRIPTION_MAX = 300
 #: How many ``claude-<uid>`` roots a lookup walks when the spelled path is absent.
 _MAX_SCRATCH_ROOTS = 8
 
+#: How many project directories under each of those roots a lookup walks.
+_MAX_SCRATCH_PROJECTS = 32
+
 
 def _session_state(provider: Any) -> raw_sdk_tasks.RawSdkState | None:
     """The ``_raw_sdk`` state of *provider*'s session, or None.
@@ -121,35 +124,56 @@ def is_task_id(raw: str) -> bool:
     )
 
 
-def output_path(scratch: Path | None, cwd: str, session_id: str, task_id: str) -> Path | None:
+def output_path(scratch: Path | None, cwd: str, task_id: str) -> Path | None:
     """The file Claude Code writes *task_id*'s output to, or None when it cannot be named.
 
-    The layout is Claude Code's own: ``<tmp>/claude-<uid>/<project>/<sid>/tasks/
+    The layout is Claude Code's own: ``<tmp>/claude-<uid>/<project>/<session>/tasks/
     <task id>.output``, where the child's ``TMPDIR`` is the session's scratch
-    directory (``agent_scratch.scratch_env``). The spelled path is used when it
-    exists; otherwise the session's directory is looked for under the scratch
-    root, because the cwd a session records can differ in spelling from the one
-    the CLI named the project after.
+    directory (``agent_scratch.scratch_env``). Only the first two segments are
+    spelled from anything this side knows; the session segment is the CLI's own
+    internal id, which is not the ACP session id and is not reported to us, so it
+    is matched rather than computed.
+
+    Containment does not rest on that segment: the caller must already be a task
+    THIS session registered, the scratch root is this session's own, and the file
+    must be a ``<task id>.output`` inside a ``tasks`` directory under it. A task
+    id is the CLI's per-run random token, so it names one file within one root.
     """
-    if scratch is None or not session_id or not is_task_id(task_id):
+    if scratch is None or not is_task_id(task_id):
         return None
     leaf = Path("tasks") / f"{task_id}.output"
-    spelled = scratch / f"claude-{uid_text()}" / project_segment(cwd) / session_id / leaf
+    # The project segment first: it is the one segment spelled from a value this
+    # side holds, so the common case costs one stat and no directory listing.
+    preferred = scratch / f"claude-{uid_text()}" / project_segment(cwd)
+    found = _under(preferred, leaf)
+    return found if found is not None else _search_scratch(scratch, leaf)
+
+
+def _under(project_dir: Path, leaf: Path) -> Path | None:
+    """*leaf* under any one session directory of *project_dir*, or None."""
     try:
-        if spelled.is_file():
-            return spelled
+        if not project_dir.is_dir():
+            return None
+        sessions = sorted(project_dir.iterdir())
     except OSError:
         return None
-    return _search_session_dir(scratch, session_id, leaf)
+    for session_dir in sessions:
+        path = session_dir / leaf
+        try:
+            if path.is_file():
+                return path
+        except OSError:
+            continue
+    return None
 
 
-def _search_session_dir(scratch: Path, session_id: str, leaf: Path) -> Path | None:
-    """*leaf* under any ``claude-<uid>/.../<session id>/`` in *scratch*, or None.
+def _search_scratch(scratch: Path, leaf: Path) -> Path | None:
+    """*leaf* under any ``claude-<uid>/<project>/`` in *scratch*, or None.
 
-    Bounded: a fixed number of user roots are listed, each a fixed number of
-    levels deep, and the first existing candidate wins. A session id is a UUID
-    and is compared as a whole path segment, so one session can never resolve
-    onto another's directory.
+    Reached only when the spelled project segment does not exist, which is what a
+    cwd whose recorded spelling differs from the one the CLI named the project
+    after looks like. Bounded: a fixed number of user roots, each a fixed number
+    of project directories.
     """
     try:
         roots = sorted(scratch.glob("claude-*"))[:_MAX_SCRATCH_ROOTS]
@@ -159,16 +183,13 @@ def _search_session_dir(scratch: Path, session_id: str, leaf: Path) -> Path | No
         try:
             if not root.is_dir():
                 continue
-            candidates = list(root.glob(f"*/{session_id}"))
+            projects = sorted(root.iterdir())[:_MAX_SCRATCH_PROJECTS]
         except OSError:
             continue
-        for candidate in candidates:
-            path = candidate / leaf
-            try:
-                if path.is_file():
-                    return path
-            except OSError:
-                continue
+        for project_dir in projects:
+            found = _under(project_dir, leaf)
+            if found is not None:
+                return found
     return None
 
 
@@ -258,8 +279,7 @@ async def api_chat_slot_background_task_output(request: web.Request) -> web.Resp
             status=404,
         )
     cwd = str(getattr(provider, "cwd", "") or "")
-    session_id = str(getattr(provider, "_session_id", "") or "")
-    path = output_path(scratch_for(state, slot), cwd, session_id, task_id)
+    path = output_path(scratch_for(state, slot), cwd, task_id)
     if path is None:
         return web.json_response(
             {
