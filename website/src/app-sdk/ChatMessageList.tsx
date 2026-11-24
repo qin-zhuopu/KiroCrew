@@ -28,6 +28,7 @@ import { createDisplayItemReconciler, hasToolStep, isSynthesisInjection, REASONI
 import { isSubagentCompletionMessage } from '../pages/chat/subagentCompletion'
 import { injectOpensTurn } from '../pages/chat/RecoveryCard'
 import { isHiddenSupersededSteer } from '../pages/chat/groupDisplayItems'
+import { isHiddenAdvisory } from '../pages/chat/hiddenAdvisories'
 import {
   type MessageRenderer,
   type MessageRenderContext,
@@ -255,6 +256,9 @@ const ChatMessageList = memo(forwardRef<VirtualTranscriptHandle, ChatMessageList
       // sees it, the reader does not.
       if (messages[i].role === 'subagent' && !isSubagentCompletionMessage(messages[i])) continue
       if (isHiddenSupersededSteer(messages, i)) continue
+      // The two session-start advisories this build does not draw; the same skip
+      // as the main transcript's grouping (see hiddenAdvisories.ts).
+      if (isHiddenAdvisory(messages[i])) continue
       if (GROUPED_ROLES.includes(messages[i].role)) {
         if (!group.length) groupStart = i
         group.push(messages[i])

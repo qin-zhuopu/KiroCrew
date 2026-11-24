@@ -3,6 +3,7 @@ import type { DisplayItem, TurnItem } from './types'
 import { isSubagentCompletionMessage } from './subagentCompletion'
 import { isNoteRow } from '../../lib/noteContract'
 import { isSystemNoticeRow } from './CompactionCard'
+import { isHiddenAdvisory } from './hiddenAdvisories'
 import { injectOpensTurn } from './RecoveryCard'
 
 /** Roles that fold into a collapsible group in the turn view. Thinking is NOT
@@ -354,6 +355,11 @@ export function groupDisplayItems(messages: ChatMessage[]): GroupedTurns {
     // which is the only scrollback record that a wave's results arrived.
     if (messages[i].role === 'subagent' && !isSubagentCompletionMessage(messages[i])) continue
     if (isHiddenSupersededSteer(messages, i)) continue
+    // The two session-start advisories this build does not draw (see
+    // hiddenAdvisories.ts). Skipped here rather than drawn as nothing: a row
+    // left in the list would count as a step in a folded turn's "N steps" and
+    // open onto an empty pane.
+    if (isHiddenAdvisory(messages[i])) continue
     if (GROUPABLE.has(messages[i].role)) {
       if (!group.length) groupStart = i
       group.push(messages[i])
