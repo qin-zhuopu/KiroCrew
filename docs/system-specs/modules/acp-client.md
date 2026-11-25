@@ -2237,7 +2237,13 @@ The details below describe the Kiro and Claude paths implemented directly here:
     stop the call reaching Crew's gate). kirocrew-core/cron are re-derived from
     `agent.managed_mcp_spec_entry`, overriding a stale spec entry, and are present
     even when no spec exists. Read per spawn so MCP installs/toggles apply on the
-    next session without a gateway restart.
+    next session without a gateway restart. Every OTHER Crew-owned server the
+    array mounts from the spec (`agent.crew_owned_mcp_servers`) has its `env`
+    re-pinned before translation (`acp/session_mcp_repin.py`): the spec under
+    `~/.kiro/agents` is shared by every instance and carries the `KIROCREW_HOME`
+    of whichever one wrote it, so a managed entry is launched with THIS gateway's
+    home and, when one is evidenced, its port. A server the user wrote is
+    translated as declared, whatever its `env` says.
 - **Tools/allowedTools/toolsSettings**: Applied by kiro-cli via `set_mode`.
 - **Prompt/resources/hooks**: Applied by kiro-cli via `set_mode`.
 - **Denied commands**: Enforced at Kiro Crew's `hooks.py` PreToolUse gate;

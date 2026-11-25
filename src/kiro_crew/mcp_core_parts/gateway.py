@@ -24,6 +24,7 @@ import urllib.error
 import urllib.request
 
 from kiro_crew.config.loader import read_local_secret
+from kiro_crew.config.paths import data_home
 from kiro_crew.dashboard.origin import dashboard_socket_path
 from kiro_crew.loopback_http import loopback_urlopen
 from kiro_crew.mcp_caller import current_caller
@@ -277,6 +278,28 @@ def _replay_target(refused_base: str) -> tuple[str, str] | None:
     if base == refused_base:
         return None
     return base, _socket_path_for(port)
+
+
+def _client_instance_facts() -> str:
+    """Which instance THIS client addressed: the home it read, the port it dialled.
+
+    Appended to an authentication refusal. A mismatch is two instances mixed up,
+    and naming this side's half lets a session say which home its credential came
+    from without reading the gateway's log. Paths and port numbers only; the
+    credential itself is never in the sentence.
+    """
+    try:
+        home: object = data_home()
+    except Exception:
+        home = "<unreadable>"
+    try:
+        port: object = _api_port()
+    except Exception:
+        port = "<unresolved>"
+    return (
+        f" This client read its credential from the Kiro Crew home {home}"
+        f" and dialled gateway port {port}."
+    )
 
 
 def _secret_for_base(base: str) -> str:
@@ -559,7 +582,7 @@ def _http_error_body(exc: urllib.error.HTTPError) -> dict:
             "replaced the shared credential file. Restart the gateway (or target "
             "the instance you meant) and retry; the gateway's security event log "
             "records both credential fingerprints for the mismatch."
-        )
+        ) + _client_instance_facts()
     elif code == "internal_secret_missing":
         message = (
             "the gateway received no internal credential from this client. A "
@@ -567,7 +590,7 @@ def _http_error_body(exc: urllib.error.HTTPError) -> dict:
             "credential listener, are possible causes. This is not a "
             "second-gateway mix-up. The gateway's security event log marks "
             "these denials as received=absent."
-        )
+        ) + _client_instance_facts()
     elif code in ("ipc_capability_invalid", "ipc_session_unbound", "ipc_session_mismatch"):
         # The agent-socket capability this server holds does not admit it: the
         # gateway that issued it is gone, or so is the session it names.

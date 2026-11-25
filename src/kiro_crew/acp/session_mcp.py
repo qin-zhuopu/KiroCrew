@@ -90,6 +90,7 @@ from kiro_crew.acp.mcp_session_report import sanitize_sink_text
 from kiro_crew.acp.session_label import SESSION_LABEL_MARKER
 from kiro_crew.acp.session_mcp_crewmate import _crewmate_worker_spec
 from kiro_crew.acp.session_mcp_env_refs import expand_entry_env
+from kiro_crew.acp.session_mcp_repin import repinned_managed_entry
 from kiro_crew.acp.session_mcp_restricted import session_mcp_restricted_servers
 from kiro_crew.acp.session_mcp_settings_read import (  # noqa: F401 -- re-exported
     _NATIVE_NAMED_PATH_CHARS,
@@ -1273,7 +1274,10 @@ def session_mcp_servers(
     out: list[dict[str, Any]] = []
     for name in sorted(servers):
         # The harness starts the element as written; kiro-cli parity (session_mcp_env_refs).
-        element = acp_server_element(name, expand_entry_env(name, servers[name]))
+        # A managed entry is first pinned to THIS gateway's home and port: the spec
+        # is shared by every instance and carries whichever home wrote it.
+        entry = repinned_managed_entry(name, servers[name])
+        element = acp_server_element(name, expand_entry_env(name, entry))
         if element is not None:
             out.append(element)
     return out

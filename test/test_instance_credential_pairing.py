@@ -14,6 +14,7 @@ import contextlib
 import errno
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 from unittest import mock
@@ -951,6 +952,37 @@ class TestEveryToolGetsTheExplanation:
         out = self._body(b'{"error": "Forbidden", "code": "internal_secret_missing"}')
         assert "wrong Kiro Crew instance" not in out["error"]
         assert "no internal credential" in out["error"]
+
+    def test_a_refusal_names_the_home_read_and_the_port_dialled(self) -> None:
+        # A session refused ``internal_auth_mismatch`` must be able to say which
+        # instance IT addressed, without reading the gateway's log.
+        from kiro_crew import mcp_core_parts
+
+        gateway = mcp_core_parts.gateway
+        for code in ("internal_auth_mismatch", "internal_secret_missing"):
+            with (
+                mock.patch.object(gateway, "_api_port", return_value=5482),
+                mock.patch.object(gateway, "data_home", return_value=Path("/opt/other/home")),
+            ):
+                out = self._body(json.dumps({"error": "Forbidden", "code": code}).encode())
+            assert "Kiro Crew home /opt/other/home" in out["error"], code
+            assert "gateway port 5482" in out["error"], code
+
+    def test_the_refusal_carries_no_credential(self) -> None:
+        from kiro_crew import mcp_core_parts
+
+        gateway = mcp_core_parts.gateway
+        marker = "credential-marker-" + os.urandom(8).hex()
+        with (
+            mock.patch.object(gateway, "_api_port", return_value=5482),
+            mock.patch.object(gateway, "data_home", return_value=Path("/opt/other/home")),
+            mock.patch.object(gateway, "read_local_secret", return_value=marker) as read,
+        ):
+            out = self._body(b'{"error": "Forbidden", "code": "internal_auth_mismatch"}')
+        # The sentence is built from paths and ports; the credential is not even
+        # read for it.
+        read.assert_not_called()
+        assert marker not in out["error"]
 
     def test_secret_missing_does_not_promise_a_restart_or_one_cause(self) -> None:
         # An enforced-harness child is withheld this credential on purpose, so

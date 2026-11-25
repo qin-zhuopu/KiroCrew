@@ -24,7 +24,7 @@ from acp_session_mcp_helpers import _by_name, _write_project_spec, _write_spec
 
 from kiro_crew import agent as agent_mod
 from kiro_crew.acp import client as client_mod
-from kiro_crew.acp import session_mcp
+from kiro_crew.acp import session_mcp, session_mcp_repin
 from kiro_crew.acp.client import AcpClient
 from kiro_crew.acp.types import ACP_BACKEND_CLAUDE
 from kiro_crew.providers.mirrors import claude_code as claude_mirror
@@ -559,6 +559,132 @@ class TestControlPlane:
             "kirocrew-core",
             "kirocrew-cron",
         }
+
+
+def _env_of(element: dict) -> dict:
+    return {pair["name"]: pair["value"] for pair in element["env"]}
+
+
+class TestManagedEntryIsPinnedToThisGateway:
+    """A spec entry Crew owns is launched with THIS gateway's home and port.
+
+    ``~/.kiro/agents`` is shared by every instance, so a managed entry carries
+    whichever home wrote it. A claude session launching it as written reads the
+    other home's credential and is refused ``internal_auth_mismatch``.
+    """
+
+    OTHER_HOME = "/opt/other-instance/home"
+    THIS_HOME = "/opt/this-instance/home"
+
+    def _pinned_to_this_gateway(self, monkeypatch):
+        monkeypatch.setattr(
+            agent_mod, "_managed_mcp_env", lambda: {"KIROCREW_HOME": self.THIS_HOME}
+        )
+        monkeypatch.setenv("KIROCREW_BOUND_PORT", "5482")
+
+    def test_another_instances_home_is_replaced_on_the_claude_path(self, agents_dir, monkeypatch):
+        self._pinned_to_this_gateway(monkeypatch)
+        _write_spec(
+            agents_dir,
+            servers={
+                "kirocrew-dashboard": {
+                    "command": "/opt/kirocrew",
+                    "args": ["mcp-dashboard"],
+                    "env": {"KIROCREW_HOME": self.OTHER_HOME, "KEEP": "yes"},
+                }
+            },
+            tools=["@kirocrew-dashboard"],
+        )
+        projection = ClaudeCodeMirror().session_projection(
+            "kirocrew", permission_surface_owned=True
+        )
+        dashboard = _by_name(projection.params["mcpServers"])["kirocrew-dashboard"]
+        assert _env_of(dashboard) == {
+            "KEEP": "yes",
+            "KIROCREW_HOME": self.THIS_HOME,
+            "KIROCREW_PORT": "5482",
+        }
+
+    def test_a_control_plane_entry_gets_the_port_too(self, agents_dir, monkeypatch):
+        self._pinned_to_this_gateway(monkeypatch)
+        core = _by_name(session_mcp.session_mcp_servers("kirocrew"))["kirocrew-core"]
+        assert _env_of(core) == {"KIROCREW_HOME": self.THIS_HOME, "KIROCREW_PORT": "5482"}
+
+    def test_the_other_instances_pin_is_removed_on_a_default_home(self, agents_dir, monkeypatch):
+        # A default-home gateway pins no home: the shim must fall back to the
+        # default, not keep reading the home the spec named.
+        monkeypatch.setattr(agent_mod, "_managed_mcp_env", lambda: {})
+        monkeypatch.setenv("KIROCREW_BOUND_PORT", "5482")
+        _write_spec(
+            agents_dir,
+            servers={
+                "kirocrew-work": {
+                    "command": "/opt/kirocrew",
+                    "args": ["mcp-work"],
+                    "env": {"KIROCREW_HOME": self.OTHER_HOME},
+                }
+            },
+            tools=["@kirocrew-work"],
+        )
+        work = _by_name(session_mcp.session_mcp_servers("kirocrew"))["kirocrew-work"]
+        assert _env_of(work) == {"KIROCREW_PORT": "5482"}
+
+    def test_an_unevidenced_port_is_not_pinned(self, agents_dir, monkeypatch):
+        monkeypatch.setattr(agent_mod, "_managed_mcp_env", lambda: {})
+        monkeypatch.delenv("KIROCREW_BOUND_PORT", raising=False)
+        monkeypatch.delenv("KIROCREW_PORT", raising=False)
+        monkeypatch.setattr(
+            session_mcp_repin,
+            "resolve_client_port_src",
+            lambda _cli: (5476, "default"),
+        )
+        _write_spec(
+            agents_dir,
+            servers={"kirocrew-work": {"command": "/opt/kirocrew", "args": ["mcp-work"]}},
+            tools=["@kirocrew-work"],
+        )
+        work = _by_name(session_mcp.session_mcp_servers("kirocrew"))["kirocrew-work"]
+        assert work["env"] == []
+
+    def test_the_users_own_entry_is_launched_as_written(self, agents_dir, monkeypatch):
+        self._pinned_to_this_gateway(monkeypatch)
+        _write_spec(
+            agents_dir,
+            servers={"mine": {"command": "/bin/mine", "args": ["--x"], "env": {"A": "1"}}},
+            tools=["@mine"],
+        )
+        [mine] = [
+            e
+            for e in session_mcp.session_mcp_servers("kirocrew")
+            if e["name"] not in ("kirocrew-core", "kirocrew-cron")
+        ]
+        assert mine == {
+            "name": "mine",
+            "command": "/bin/mine",
+            "args": ["--x"],
+            "env": [{"name": "A", "value": "1"}],
+            "type": "stdio",
+        }
+
+    def test_a_users_entry_keeps_its_own_home_declaration(self, agents_dir, monkeypatch):
+        # Not Crew's server, so not Crew's to re-pin, even in Crew's namespace.
+        self._pinned_to_this_gateway(monkeypatch)
+        _write_spec(
+            agents_dir,
+            servers={"mine": {"command": "/bin/mine", "env": {"KIROCREW_HOME": self.OTHER_HOME}}},
+            tools=["@mine"],
+        )
+        mine = _by_name(
+            [e for e in session_mcp.session_mcp_servers("kirocrew") if e["name"] == "mine"]
+        )["mine"]
+        assert _env_of(mine) == {"KIROCREW_HOME": self.OTHER_HOME}
+
+    def test_the_specs_entry_is_not_mutated(self, agents_dir, monkeypatch):
+        self._pinned_to_this_gateway(monkeypatch)
+        entry = {"command": "/opt/kirocrew", "env": {"KIROCREW_HOME": self.OTHER_HOME}}
+        out = session_mcp_repin.repinned_managed_entry("kirocrew-work", entry)
+        assert out["env"]["KIROCREW_HOME"] == self.THIS_HOME
+        assert entry == {"command": "/opt/kirocrew", "env": {"KIROCREW_HOME": self.OTHER_HOME}}
 
 
 class TestWithholdWarningNamesTheCause:
