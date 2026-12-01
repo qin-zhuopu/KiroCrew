@@ -315,8 +315,10 @@ _OWNER_CONFIG_IMPORTS = {
         "kiro_crew.config.resolution",
         "kiro_crew.config.sections_defaults",
     },
+    "kiro_crew.config.sections_bubble_translation": {"kiro_crew.config.fields"},
     "kiro_crew.config.sections_dashboard": {
         "kiro_crew.config.fields",
+        "kiro_crew.config.sections_bubble_translation",
         "kiro_crew.config.sections_shared_crew",
         "kiro_crew.config.sections_tailnet",
     },

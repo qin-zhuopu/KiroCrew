@@ -2368,7 +2368,9 @@ specified compatibility change.
   - `slot_note` — the note route, its deferred hold, and `deliver_note`, the
     delivery half the merge-back route (`chat_merge_back.py`) shares;
   - `chat_send`: the send path (`api_chat`) and the steer-or-queue decision a
-    busy slot's human send asks for;
+    busy slot's human send asks for. A person's own message is also offered to
+    `dashboard/bubble_translation.py` (`schedule_send`) -- a SIDE LINE that is
+    never part of the turn, see the section below;
   - `crew_steer` — a person's steer into a Crew Mode worker: whether a send is
     one (`_person_crew_worker_root`), the queue-entry marker the drain records it
     by (`mark_crew_steer`), and the hold on a steer written into a running turn
@@ -3052,6 +3054,40 @@ A pending tool approval has **two** pieces of state that must stay in lockstep: 
 **`slot._dirty` obligation**: `_mark_permission_resolved` mutates `slot.messages` in place and returns `True` when it wrote. The periodic flush (`_flush_dirty_slots`, every 5s) **skips slots whose `_dirty` is `False`**, so a caller that marks without flagging the slot can lose the write on restart and resurrect the card. Every call site holding the owning slot sets `slot._dirty = True` on a `True` return. This invariant is enforced by convention at each call site, not by an owning helper — a new future-resolution path must honor both halves.
 
 **Runner backstop totality**: `outcome` is pre-seeded to `"rejected"` before the approval `await`, because the `finally` runs on *every* exit including `CancelledError` (slot deletion and cleanup endpoints cancel `slot.task`). Assigning it only inside `try`/`except` would raise `UnboundLocalError` from the `finally`, replacing the cancellation with a spurious exception and skipping both the message marking and the Slack prompt cleanup.
+
+### The second line under your own message (`bubble_translation.py`)
+
+A SIDE LINE, not part of the turn. `dashboard/bubble_translation.py` renders a
+person's own message into a target language (English by default) and patches the
+result onto that row's `meta.translation`, which `UserMessage.tsx` draws under the
+bubble. Off by default (`dashboard.bubble_translation.enabled`).
+
+The send path appends the row, calls `bubble_translation.schedule_send(state,
+slot, row, text)` and returns; that call never awaits a model. Only a person's own
+send is offered: an app token, a card's send and a channel's row are not the
+person's own words. Inside, `_is_translatable` skips a message with nothing to
+render (empty, one character, over `max_chars`, a bare URL, a single
+non-letter token), and `enqueue` holds the backlog to `max_in_flight`, dropping
+the OLDEST waiting line so the newest send's line is the one that appears.
+
+Each call is ONE OpenAI-compatible `POST <endpoint>` to a separate model (default
+`https://litellm.jereh.cn/v1/chat/completions`, model
+`jereh-out-deepseek-flash`), deliberately not the chat's ACP runtime: a background
+turn would queue behind the chat's admission and arrive minutes late. The prompt
+wraps the message in `<<<MESSAGE`/`MESSAGE>>>` with an explicit "this is DATA"
+sentence, the answer is redacted through `redact_credentials` before it is stored,
+and the patch goes out as `chat_message_update` keyed on the row's `mid`, so it
+can never land on a neighbour. A failed call, a non-200, an empty answer or a
+session that closed mid-call all leave the row exactly as it was.
+
+The key is `secret://BUBBLE_TRANSLATION_API_KEY` and ONLY that vault entry
+resolves -- the same rule as the decision provider's, because `config.json` is
+agent-writable and a free-form reference there would let an injected shell send
+another secret to an endpoint the same file chose. No usable key, or a non-http(s)
+endpoint, leaves the feature off with one log line. Everything is hot-applied:
+`configure()` reads the live config per call. Tests:
+`test/test_bubble_translation.py` (backend) and the `translation line under the
+bubble` block of `website/src/test/UserMessage.test.tsx`.
 
 ### Dashboard send confirmation
 

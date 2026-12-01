@@ -218,6 +218,13 @@ from kiro_crew.config.sections_browser import (  # noqa: F401
     live_max_fps_resolution,
     live_quality_resolution,
 )
+from kiro_crew.config.sections_bubble_translation import (  # noqa: F401
+    TRANSLATION_MAX_CHARS_MAX,
+    TRANSLATION_TIMEOUT_SECS_MAX,
+    TRANSLATION_TIMEOUT_SECS_MIN,
+    TRANSLATION_VAULT_SECRET_NAME,
+    BubbleTranslationConfig,
+)
 from kiro_crew.config.sections_channels import (  # noqa: F401
     _WHATSAPP_GROUP_COOLDOWN_DEFAULT,
     _WHATSAPP_GROUP_MODES,
@@ -557,6 +564,7 @@ _OWNERS = (
     "kiro_crew.config.sections_session",
     "kiro_crew.config.sections_limits",
     "kiro_crew.config.sections_tailnet",
+    "kiro_crew.config.sections_bubble_translation",
     "kiro_crew.config.sections_shared_crew",
     "kiro_crew.config.sections_dashboard",
     "kiro_crew.config.sections_dashboard_hosts",

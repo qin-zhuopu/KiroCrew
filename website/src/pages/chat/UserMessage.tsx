@@ -817,9 +817,27 @@ const UserMessage = memo(function UserMessage({ content, meta, timestamp, timest
   // menu's reason to exist) on a pointer device; otherwise `MessageContextMenu`
   // renders the bubble bare.
   const bubbleWithMenu = (
-    <OtherSenderBubble meta={meta} slotKey={slotKey}>
-      {other => <MessageContextMenu items={menuItems} onOpenChange={readStandIn} onCopyFailed={() => setCopyFailed(true)}>{bubble(other)}</MessageContextMenu>}
-    </OtherSenderBubble>
+    <div className="flex flex-col items-end max-w-full">
+      <OtherSenderBubble meta={meta} slotKey={slotKey}>
+        {other => <MessageContextMenu items={menuItems} onOpenChange={readStandIn} onCopyFailed={() => setCopyFailed(true)}>{bubble(other)}</MessageContextMenu>}
+      </OtherSenderBubble>
+      {/* A SIDE LINE from ``dashboard.bubble_translation``: the English rendering
+          the server patched onto this row's meta after the message was already
+          sent. It sits UNDER the bubble, in the muted weight a caption uses, and
+          is absent entirely when the feature is off or the call failed -- a row
+          with no translation draws exactly what it drew before. Text the server
+          wrote, so it is a value, never a key. */}
+      {typeof (meta as { translation?: unknown } | undefined)?.translation === 'string'
+        && ((meta as { translation: string }).translation.trim().length > 0) && (
+        <p
+          className="mt-1 max-w-full text-[12px] leading-5 text-muted italic break-words"
+          dir="ltr"
+          data-testid="user-message-translation"
+        >
+          {(meta as { translation: string }).translation}
+        </p>
+      )}
+    </div>
   )
 
   return (

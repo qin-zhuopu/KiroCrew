@@ -743,3 +743,52 @@ describe('landed-from-steer highlight', () => {
     expect(container.querySelector(LANDED)).toBeNull()
   })
 })
+
+// The second line under a person's own message comes from
+// `dashboard.bubble_translation`: the server patches an English rendering onto
+// the row's meta after the send already happened. A row without one must draw
+// exactly what it drew before, which is the load-bearing half of "off by
+// default" -- the feature can be switched off without the row changing shape.
+describe('the translation line under the bubble', () => {
+  const LINE = '[data-testid="user-message-translation"]'
+
+  it('draws the rendering under the bubble when the row carries one', () => {
+    const { container } = render(
+      <UserMessage
+        content="你好，今天做什么？"
+        meta={{ translation: 'Hello, what are we doing today?' }}
+        messageTs="tr-present"
+        renderContent={renderContent}
+      />,
+    )
+    const line = container.querySelector(LINE) as HTMLElement
+    expect(line).not.toBeNull()
+    expect(line.textContent).toBe('Hello, what are we doing today?')
+    // It sits BELOW the bubble, not inside it.
+    const bubble = container.querySelector('.message-bubble') as HTMLElement
+    expect(bubble.contains(line)).toBe(false)
+    expect(bubble.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('draws nothing when there is none, or the value is not a usable string', () => {
+    for (const [meta, ts] of [
+      [undefined, 'tr-none-plain'],
+      [{}, 'tr-none-empty-meta'],
+      [{ translation: '' }, 'tr-none-blank'],
+      [{ translation: '   ' }, 'tr-none-spaces'],
+      [{ translation: 1 }, 'tr-none-number'],
+      [{ translation: { text: 'x' } }, 'tr-none-object'],
+    ] as const) {
+      const { container, unmount } = render(
+        <UserMessage
+          content="你好"
+          meta={meta as Record<string, unknown> | undefined}
+          messageTs={ts}
+          renderContent={renderContent}
+        />,
+      )
+      expect(container.querySelector(LINE)).toBeNull()
+      unmount()
+    }
+  })
+})

@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import overload
 
 from kiro_crew.config.fields import _meta
+from kiro_crew.config.sections_bubble_translation import BubbleTranslationConfig
 from kiro_crew.config.sections_shared_crew import SharedCrewConfig
 from kiro_crew.config.sections_tailnet import TailscaleConfig
 
@@ -227,6 +228,14 @@ class DashboardConfig:
         metadata=_meta(
             "Tailscale",
             "Reach the dashboard over your tailnet via `tailscale serve`.",
+        ),
+    )
+    bubble_translation: BubbleTranslationConfig = field(
+        default_factory=BubbleTranslationConfig,
+        metadata=_meta(
+            "Message translation",
+            "An English rendering under each message you type, drawn below the "
+            "bubble. Off by default; a background call nothing waits on.",
         ),
     )
     shared_crew: SharedCrewConfig = field(

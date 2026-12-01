@@ -69,6 +69,9 @@ from kiro_crew.config.sections import (
     SHARED_CREW_BOUNDS,
     STRANDS_PROVIDER_CHOICES,
     TITLE_REFRESH_EVERY_TURNS_MAX,
+    TRANSLATION_MAX_CHARS_MAX,
+    TRANSLATION_TIMEOUT_SECS_MAX,
+    TRANSLATION_TIMEOUT_SECS_MIN,
     validate_strands_env_patch,
 )
 from kiro_crew.config.service_sections import ON_BATTERY_MODES
@@ -418,6 +421,28 @@ _EDITABLE_CONFIG: dict[str, dict] = {
     # the only dashboard door to it.
     "dashboard.crewmate_threads": {"type": "bool"},
     "dashboard.dynamic_dashboard_cards": {"type": "bool"},
+    # The side line under your own message. Off by default; every value is read
+    # per call by ``dashboard/bubble_translation.py``, so a save applies to the
+    # next message with no restart. The endpoint is validated by the loader (an
+    # http(s) scheme or the feature stays off) rather than here, because the same
+    # check must hold for a hand-edited config.json.
+    "dashboard.bubble_translation.enabled": {"type": "bool"},
+    "dashboard.bubble_translation.endpoint": {"type": "str", "max_len": 512},
+    "dashboard.bubble_translation.model": {"type": "str", "max_len": 128},
+    "dashboard.bubble_translation.target_language": {"type": "str", "max_len": 64},
+    # Bounded by the constants the ORDER (loader) fields carry, so the two sides
+    # cannot drift: a value the loader would clamp to a different number than the
+    # gate admits is exactly the shape a user reports as "it did not stick".
+    "dashboard.bubble_translation.max_chars": {
+        "type": "int",
+        "min": 1,
+        "max": TRANSLATION_MAX_CHARS_MAX,
+    },
+    "dashboard.bubble_translation.timeout_secs": {
+        "type": "int",
+        "min": TRANSLATION_TIMEOUT_SECS_MIN,
+        "max": TRANSLATION_TIMEOUT_SECS_MAX,
+    },
     # User profile (onboarding step 2 + Settings > General > About You).
     # Structured slugs, not free text: context.py maps them to prompt-ready
     # descriptions in its [USER PROFILE] block. "" = unspecified/cleared.
