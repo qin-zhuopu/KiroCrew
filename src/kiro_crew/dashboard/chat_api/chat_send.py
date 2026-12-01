@@ -1719,6 +1719,11 @@ async def _api_chat_send(request: web.Request) -> web.StreamResponse:
             target=str(_user_row.get("meta", {}).get("mid") or ""),
         )
         _user_mid = _user_row.get("meta", {}).get("mid")
+        if _person_send and not card_origin:
+            # A side line, never part of the turn: queues one background call and returns.
+            from kiro_crew.dashboard import bubble_translation
+
+            bubble_translation.schedule_send(state, slot, _user_row, message)
         if not may_configure or not ws_mode or (user_meta and user_meta.get("sendId")):
             # Raw user content belongs on the per-client slot-authorized WS path.
             # The global SSE queues have no slot gate. The one send left out is a

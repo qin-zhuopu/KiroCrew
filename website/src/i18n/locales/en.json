@@ -11617,6 +11617,22 @@
         "tokens_count_one": "{{count}} access token",
         "tokens_count_other": "{{count}} access tokens",
         "could_not_read_webhook_status": "Could not read webhook status — check that the gateway is running"
+      },
+      "bubbleTranslation": {
+        "enabled": "Translate my messages",
+        "enabled_hint": "Show an English line under each message you type. It runs in the background: the message sends at once, and a slow or failed call simply leaves no second line.",
+        "target_language": "Target language",
+        "target_language_hint": "The language the second line is written in. English by default.",
+        "endpoint": "Endpoint",
+        "endpoint_hint": "An OpenAI-compatible /v1/chat/completions URL. Separate from your chat model, so a translation never delays a reply.",
+        "model": "Model",
+        "model_hint": "Model id the endpoint is asked for.",
+        "max_chars": "Longest message to translate",
+        "max_chars_hint": "Longer messages are skipped: a pasted file has no useful one-line rendering.",
+        "timeout_secs": "Timeout (seconds)",
+        "timeout_secs_hint": "How long one call may take before it is abandoned.",
+        "load_failed": "Could not read these settings.",
+        "save_failed": "Could not save that change."
       }
     },
     "settingsPage": {
